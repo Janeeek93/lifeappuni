@@ -1410,7 +1410,7 @@ function renderTrainingGoals(){
     close = `<div class="rtgc-close"><span class="chip pos">✓ Tydzień zamknięty</span> reszta to bonus</div>`;
   }
   const bk = (RTG.library ? RTG.library(st) : []).filter(b=>b.status==='reading')[0];
-  const book = bk ? `<div class="rtgc-book"><span class="material-symbols-outlined" style="color:var(--dc-read)">auto_stories</span><div class="tt"><b>${bk.title}</b><span>str. ${bk.page}${bk.total?' / '+bk.total:''}${bk.pct!=null?' · '+bk.pct+'%':''}</span></div><div class="dc-bar thin" style="width:90px"><i style="width:${bk.pct||0}%;background:var(--dc-read)"></i></div></div>` : '';
+  const book = bk ? `<div class="rtgc-book">${bk.cover?`<img class="rtgc-cover" src="${bk.cover.replace(/"/g,'')}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:'<span class="material-symbols-outlined" style="color:var(--dc-read)">auto_stories</span>'}<div class="tt"><b>${bk.title}</b><span>str. ${bk.page}${bk.total?' / '+bk.total:''}${bk.pct!=null?' · '+bk.pct+'%':''}</span></div><div class="dc-bar thin" style="width:90px"><i style="width:${bk.pct||0}%;background:var(--dc-read)"></i></div></div>` : '';
   container.innerHTML = `
     <div class="rtgc">
       <div class="rtgc-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${R0}" fill="none" stroke="#eef0f4" stroke-width="9"/><circle cx="50" cy="50" r="${R0}" fill="none" stroke="${ringCol}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C0.toFixed(2)}" stroke-dashoffset="${(C0*(1-Math.min(100,w.score)/100)).toFixed(2)}"/></svg><div class="c"><b style="color:${done?'var(--dc-pos)':'inherit'}">${w.score}%</b><span>${title.replace('Tydzień ','tydz. ').replace(' z ','/')}</span></div></div>

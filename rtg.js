@@ -27,7 +27,7 @@
       workouts: [],   // {id,date,kind:'gym'|'run'|'other',min,km,avgHr,maxHr,kcal,src}
       days: {},       // 'YYYY-MM-DD': {kcal,protein,carbs,fat,pages,steps,sleepH,rhr,hrv}
       body: [],       // {date,weight,bf,lean,waist}
-      books: [],      // {id,title,author,pages,status:'reading'|'done'|'queued',started,finished,startPage}
+      books: [],      // {id,title,author,pages,status:'reading'|'done'|'queued',started,finished,startPage,cover,tags[],rating(1-5),note,series}
       reading: [],    // {date,bookId,page} — punkt kontrolny: na jakiej stronie skończyłem dzień
       offWeeks: {},   // 'YYYY-MM-DD'(poniedziałek): 'powód'
       updatedAt: 0
@@ -62,7 +62,11 @@
       workouts: Array.isArray(st.workouts) ? st.workouts.filter(function (w) { return w && w.date; }) : [],
       days: st.days && typeof st.days === 'object' && !Array.isArray(st.days) ? st.days : {},
       body: Array.isArray(st.body) ? st.body.filter(function (b) { return b && b.date; }) : [],
-      books: Array.isArray(st.books) ? st.books.filter(function (b) { return b && b.id && b.title; }) : [],
+      books: Array.isArray(st.books) ? st.books.filter(function (b) { return b && b.id && b.title; }).map(function (b) {
+        b.tags = Array.isArray(b.tags) ? b.tags.map(function (t) { return String(t).trim().toLowerCase(); }).filter(Boolean) : [];
+        var r = num(b.rating); b.rating = r >= 1 && r <= 5 ? Math.round(r * 2) / 2 : null;
+        return b;
+      }) : [],
       reading: Array.isArray(st.reading) ? st.reading.filter(function (r) { return r && r.date && r.bookId && num(r.page) != null; }) : [],
       offWeeks: st.offWeeks && typeof st.offWeeks === 'object' ? st.offWeeks : {},
       updatedAt: st.updatedAt || 0
@@ -128,11 +132,44 @@
     today = today || todayStr();
     var mon = mondayOf(today), by = readPagesByDay(st);
     return st.books.map(function (b) {
-      var pg = pageOn(st, b.id, today), tot = num(b.pages) || 0, week = 0;
+      var tot = num(b.pages) || 0, pg = b.status === 'done' && tot ? tot : pageOn(st, b.id, today), week = 0;
       var prev = num(b.startPage) || 0, wk = 0;
       bookChecks(st, b.id).forEach(function (r) { var p = num(r.page), d = p - prev; if (d > 0 && r.date >= mon && r.date <= addDays(mon, 6)) wk += d; prev = p; });
       return Object.assign({}, b, { page: pg, total: tot, pct: tot ? Math.min(100, Math.round(100 * pg / tot)) : null, left: tot ? Math.max(0, tot - pg) : null, weekPages: wk });
     });
+  }
+
+
+  /* ---------- statystyki czytania ---------- */
+  function readingStats(st, today) {
+    today = today || todayStr();
+    var by = readPagesByDay(st), tot = 0, firstD = null;
+    Object.keys(by).forEach(function (d) { tot += by[d]; if (!firstD || d < firstD) firstD = d; });
+    var done = st.books.filter(function (b) { return b.status === 'done'; });
+    var rated = st.books.filter(function (b) { return b.rating != null; });
+    var tags = {};
+    st.books.forEach(function (b) {
+      if (b.status === 'queued') return;
+      (b.tags || []).forEach(function (t) {
+        var o = tags[t] || (tags[t] = { tag: t, n: 0, done: 0, pages: 0, rs: [], titles: [] });
+        o.n++; if (b.status === 'done') o.done++;
+        o.pages += num(b.pages) || 0; if (b.rating != null) o.rs.push(b.rating); o.titles.push(b.title);
+      });
+    });
+    var list = Object.keys(tags).map(function (k) {
+      var o = tags[k]; o.avg = o.rs.length ? r1(sum(o.rs) / o.rs.length) : null; return o;
+    }).sort(function (a, b) { return b.n - a.n || (b.avg || 0) - (a.avg || 0); });
+    var days = firstD ? Math.max(1, diffDays(today, firstD) + 1) : 0;
+    var spans = done.filter(function (b) { return b.started && b.finished; }).map(function (b) { return Math.max(1, diffDays(b.finished, b.started) + 1); });
+    var best = rated.slice().sort(function (a, b) { return b.rating - a.rating; })[0] || null;
+    var ratedTags = list.filter(function (t) { return t.rs.length; }).sort(function (a, b) { return b.avg - a.avg || b.rs.length - a.rs.length; });
+    return {
+      pagesTotal: st.books.reduce(function (a, b) { return a + (b.status === 'done' ? (num(b.pages) || 0) : (b.status === 'reading' ? pageOn(st, b.id, today) : 0)); }, 0), perDay: days ? Math.round(tot / days) : null, booksDone: done.length, booksReading: st.books.filter(function (b) { return b.status === 'reading'; }).length,
+      booksQueued: st.books.filter(function (b) { return b.status === 'queued'; }).length,
+      avgRating: rated.length ? r1(sum(rated.map(function (b) { return b.rating; })) / rated.length) : null, nRated: rated.length,
+      avgDays: spans.length ? Math.round(sum(spans) / spans.length) : null,
+      tags: list, topTag: ratedTags[0] || null, best: best
+    };
   }
 
   /* ---------- tydzień ---------- */
@@ -584,7 +621,7 @@
   var API = {
     KEY: KEY, LEGACY_KEY: LEGACY_KEY, BODY_KEY: BODY_KEY, GOALS: GOALS,
     defaults: defaults, normalize: normalize, load: load, save: save, merge: merge,
-    library: library, setPage: setPage, pageOn: pageOn, bookById: bookById, bookChecks: bookChecks, closure: closure,
+    library: library, readingStats: readingStats, setPage: setPage, pageOn: pageOn, bookById: bookById, bookChecks: bookChecks, closure: closure,
     today: todayStr, addDays: addDays, diffDays: diffDays, mondayOf: mondayOf, monthOfWeek: monthOfWeek,
     weekData: weekData, roadWeeks: roadWeeks, summary: summary, freshness: freshness,
     lastDataDate: lastDataDate, legacyStats: legacyStats, bodySeries: bodySeries, bodyAll: bodyAll, weeklyBody: weeklyBody, health: health, composition: composition, avgField: avgField,

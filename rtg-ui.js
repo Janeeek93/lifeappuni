@@ -305,25 +305,78 @@
   }
 
   /* ---------------- BIBLIOTECZKA ---------------- */
+  var bookEditId = null;
+  var GENRES = ['fantasy', 'sci-fi', 'kryminał', 'thriller', 'horror', 'romans', 'powieść', 'klasyka', 'reportaż', 'biografia', 'historia', 'popularnonaukowa', 'biznes', 'rozwój osobisty', 'psychologia', 'finanse', 'komiks', 'opowiadania', 'polskie'];
+  function stars(r) {
+    if (r == null) return '';
+    var full = Math.floor(r), half = r - full >= 0.5 ? 1 : 0, out = '';
+    for (var i = 0; i < full; i++) out += '★'; if (half) out += '½';
+    return '<span class="rg-stars" title="' + fmt(r) + ' / 5">' + out + '</span>';
+  }
+  function coverHtml(b, cls) {
+    var ph = '<span class="material-symbols-outlined">auto_stories</span>';
+    return '<div class="rg-cover ' + (cls || '') + '">' + ph + (b.cover ? '<img src="' + esc(b.cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</div>';
+  }
+  function tagsHtml(b) { return (b.tags || []).map(function (t) { return '<span class="rg-tag">' + esc(t) + '</span>'; }).join(''); }
   function renderLib() {
-    var today = R.today(), L = R.library(st, today);
-    var cur = L.filter(function (b) { return b.status === 'reading'; }), done = L.filter(function (b) { return b.status === 'done'; }), q = L.filter(function (b) { return b.status === 'queued'; });
+    var today = R.today(), L = R.library(st, today), S2 = R.readingStats(st, today);
+    var cur = L.filter(function (b) { return b.status === 'reading'; }), done = L.filter(function (b) { return b.status === 'done'; }).sort(function (a, b) { return (b.finished || '') < (a.finished || '') ? -1 : 1; }), q = L.filter(function (b) { return b.status === 'queued'; });
     function card(b) {
       var chk = R.bookChecks(st, b.id), last = chk.length ? chk[chk.length - 1] : null;
       var perDay = b.started && b.page > 0 ? Math.round(b.page / Math.max(1, R.diffDays(today, b.started) + 1)) : null;
       var eta = perDay && b.left ? Math.ceil(b.left / perDay) : null;
-      return '<div class="rg-book"><div class="rg-book-h"><div><div class="t">' + esc(b.title) + '</div><div class="s">' + esc([b.author, b.series].filter(Boolean).join(' · ')) + '</div></div><button class="rg-ibtn" data-act="delbook" data-id="' + esc(b.id) + '" title="Usuń książkę i jej wpisy"><span class="material-symbols-outlined">delete</span></button></div>' +
+      var body = '<div class="rg-book-h"><div><div class="t">' + esc(b.title) + '</div><div class="s">' + esc([b.author, b.series].filter(Boolean).join(' · ')) + '</div></div><button class="rg-ibtn" data-act="editbook" data-id="' + esc(b.id) + '" title="Edytuj"><span class="material-symbols-outlined">edit</span></button></div>' +
+        (b.tags && b.tags.length || b.rating != null ? '<div class="rg-tags">' + stars(b.rating) + tagsHtml(b) + '</div>' : '') +
         '<div class="rg-bar"><i style="width:' + (b.pct || 0) + '%"></i></div>' +
         '<div class="rg-book-m"><b>' + b.page + '</b> / ' + (b.total || '?') + ' str.' + (b.pct != null ? ' · ' + b.pct + '%' : '') + (b.left != null && b.status === 'reading' ? ' · zostało ' + b.left : '') + '</div>' +
-        '<div class="rg-note">' + (b.status === 'done' ? 'skończona ' + (b.finished ? dmy(b.finished) : '') : 'w tym tygodniu: ' + b.weekPages + ' str.' + (perDay ? ' · średnio ' + perDay + ' str./dzień' + (eta ? ' → koniec za ok. ' + eta + ' ' + R.plural(eta, 'dzień', 'dni', 'dni') : '') : '') + (last ? ' · ostatni wpis ' + dm(last.date) : '')) + '</div>' +
-        (b.status === 'reading' ? '<div class="rg-book-f"><input type="date" id="bk-d-' + esc(b.id) + '" value="' + today + '"><input id="bk-p-' + esc(b.id) + '" inputmode="numeric" placeholder="jestem na str." value="' + (b.page || '') + '"><button class="rg-hbtn sm primary" data-act="bookpage" data-id="' + esc(b.id) + '">Zapisz</button></div>' : '') + '</div>';
+        '<div class="rg-note">' + (b.status === 'done' ? 'skończona ' + (b.finished ? dmy(b.finished) : '') + (b.started && b.finished ? ' · ' + (R.diffDays(b.finished, b.started) + 1) + ' dni' : '') : 'w tym tygodniu: ' + b.weekPages + ' str.' + (perDay ? ' · średnio ' + perDay + ' str./dzień' + (eta ? ' → koniec za ok. ' + eta + ' ' + R.plural(eta, 'dzień', 'dni', 'dni') : '') : '') + (last ? ' · ostatni wpis ' + dm(last.date) : '')) + '</div>' +
+        (b.note ? '<div class="rg-bnote">„' + esc(b.note) + '”</div>' : '') +
+        (b.status === 'reading' ? '<div class="rg-book-f"><input type="date" id="bk-d-' + esc(b.id) + '" value="' + today + '"><input id="bk-p-' + esc(b.id) + '" inputmode="numeric" placeholder="jestem na str." value="' + (b.page || '') + '"><button class="rg-hbtn sm primary" data-act="bookpage" data-id="' + esc(b.id) + '">Zapisz</button></div>' : '');
+      return '<div class="rg-book">' + coverHtml(b) + '<div class="rg-book-b">' + body + '</div></div>';
     }
     var h = { main: '', side: '' };
-    h.main += '<div class="rg-card"><div class="rg-card-h"><h3>Teraz czytam</h3><span class="sub">podawaj stronę, na której kończysz dzień — strony tygodnia liczą się z różnic</span></div><div class="rg-card-b">' + (cur.length ? '<div class="rg-books">' + cur.map(card).join('') + '</div>' : '<div class="rg-empty">Nic nie czytasz — dodaj książkę poniżej.</div>') + '</div></div>';
-    h.side += '<div class="rg-card"><div class="rg-card-h"><h3>Dodaj książkę</h3></div><div class="rg-card-b"><div class="rg-ffg"><div class="rg-ff"><label>Tytuł</label><input id="nb-t"></div><div class="rg-ff"><label>Autor</label><input id="nb-a"></div><div class="rg-ff"><label>Liczba stron (to wydanie)</label><input id="nb-p" inputmode="numeric"></div><div class="rg-ff"><label>Status</label><select id="nb-s"><option value="reading">Czytam</option><option value="queued">Do przeczytania</option></select></div></div><div style="margin-top:10px"><button class="rg-hbtn primary" data-act="addbook">Dodaj</button></div></div></div>';
-    if (q.length) h.side += '<div class="rg-card"><div class="rg-card-h"><h3>Do przeczytania</h3></div><div class="rg-card-b"><div class="rg-books">' + q.map(function (b) { return '<div class="rg-book"><div class="rg-book-h"><div><div class="t">' + esc(b.title) + '</div><div class="s">' + esc(b.author || '') + (b.total ? ' · ' + b.total + ' str.' : '') + '</div></div><div><button class="rg-hbtn sm" data-act="startbook" data-id="' + esc(b.id) + '">Zacznij</button> <button class="rg-ibtn" data-act="delbook" data-id="' + esc(b.id) + '"><span class="material-symbols-outlined">delete</span></button></div></div></div>'; }).join('') + '</div></div></div>';
+    h.main += '<div class="rg-card"><div class="rg-card-h"><h3>Teraz czytam</h3><div style="display:flex;gap:8px;align-items:center"><span class="sub">podawaj stronę, na której kończysz dzień</span><button class="rg-hbtn sm primary" data-act="newbook"><span class="material-symbols-outlined">add</span>Książka</button></div></div><div class="rg-card-b">' + (cur.length ? '<div class="rg-books">' + cur.map(card).join('') + '</div>' : '<div class="rg-empty">Nic nie czytasz — dodaj książkę.</div>') + '</div></div>';
+    if (q.length) h.main += '<div class="rg-card"><div class="rg-card-h"><h3>Do przeczytania</h3><span class="sub">lista życzeń — razem wybieramy kolejne</span></div><div class="rg-card-b"><div class="rg-shelf">' + q.map(function (b) { return '<div class="rg-sh">' + coverHtml(b, 'sm') + '<div class="tt"><b>' + esc(b.title) + '</b><span>' + esc(b.author || '') + (b.total ? ' · ' + b.total + ' str.' : '') + '</span><div class="rg-tags">' + tagsHtml(b) + '</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="rg-hbtn sm" data-act="startbook" data-id="' + esc(b.id) + '">Zacznij</button><button class="rg-ibtn" data-act="editbook" data-id="' + esc(b.id) + '"><span class="material-symbols-outlined">edit</span></button></div></div>'; }).join('') + '</div></div></div>';
     h.main += '<div class="rg-card"><div class="rg-card-h"><h3>Przeczytane</h3><span class="sub">' + done.length + ' ' + R.plural(done.length, 'książka', 'książki', 'książek') + (done.length ? ' · ' + fmt(done.reduce(function (a, b) { return a + (b.total || 0); }, 0), 0) + ' str.' : '') + '</span></div><div class="rg-card-b">' + (done.length ? '<div class="rg-books">' + done.map(card).join('') + '</div>' : '<div class="rg-empty">Jeszcze nic. Książka trafia tu sama, gdy wpiszesz ostatnią stronę.</div>') + '</div></div>';
+    // statystyki
+    var k = function (l, v, n) { return '<div class="rg-kpi"><div class="k">' + l + '</div><div class="v">' + v + '</div>' + (n ? '<div class="rg-note" style="margin-top:2px">' + n + '</div>' : '') + '</div>'; };
+    var tagRows = S2.tags.slice(0, 10).map(function (t) { return '<tr><td><span class="rg-tag">' + esc(t.tag) + '</span></td><td class="r rg-mono">' + t.n + '</td><td class="r rg-mono">' + (t.avg != null ? '★ ' + fmt(t.avg) : '—') + '</td><td class="r rg-mono">' + fmt(t.pages, 0) + '</td></tr>'; }).join('');
+    var ins = '';
+    if (S2.topTag && S2.nRated >= 3) ins = 'Najwyżej oceniasz: ' + S2.topTag.tag + ' (średnio ' + fmt(S2.topTag.avg) + ').'; else if (S2.nRated < 3) ins = 'Oceń kilka przeczytanych książek (min. 3), a wskażę, jakie gatunki Ci siadają.';
+    h.side += '<div class="rg-card"><div class="rg-card-h"><h3>Statystyki</h3></div><div class="rg-card-b"><div class="rg-lstats">' +
+      k('Przeczytane', S2.booksDone, S2.booksReading + ' w trakcie · ' + S2.booksQueued + ' w kolejce') + k('Stron łącznie', fmt(S2.pagesTotal, 0), S2.perDay != null ? 'ok. ' + S2.perDay + ' str. dziennie' : '') +
+      k('Średnia ocena', S2.avgRating != null ? '★ ' + fmt(S2.avgRating) : '—', S2.nRated + ' ' + R.plural(S2.nRated, 'ocena', 'oceny', 'ocen')) + k('Czas na książkę', S2.avgDays != null ? S2.avgDays + ' dni' : '—', 'średnio, przeczytane') + '</div>' +
+      (ins ? '<p class="rg-note" style="margin:12px 0 0">' + esc(ins) + '</p>' : '') + '</div></div>';
+    h.side += '<div class="rg-card"><div class="rg-card-h"><h3>Gatunki i tagi</h3><span class="sub">książki w trakcie i przeczytane</span></div><div class="rg-scroll">' + (tagRows ? '<table class="rg-tbl"><thead><tr><th>Tag</th><th class="r">Książek</th><th class="r">Śr. ocena</th><th class="r">Stron</th></tr></thead><tbody>' + tagRows + '</tbody></table>' : '<div class="rg-empty">Dodaj tagi do książek (np. fantasy, kryminał), a pojawią się tu statystyki.</div>') + '</div></div>';
+    if (S2.best) h.side += '<div class="rg-card"><div class="rg-card-h"><h3>Najwyżej oceniona</h3></div><div class="rg-card-b"><div class="rg-sh">' + coverHtml(S2.best, 'sm') + '<div class="tt"><b>' + esc(S2.best.title) + '</b><span>' + esc(S2.best.author || '') + '</span>' + stars(S2.best.rating) + '</div></div></div></div>';
     $('v-lib').innerHTML = '<div class="rg-lib"><div class="rg-lib-main">' + h.main + '</div><div class="rg-lib-side">' + h.side + '</div></div>';
+  }
+  function openBook(id) {
+    bookEditId = id || null;
+    var b = id ? R.bookById(st, id) : null;
+    $('mb-h').textContent = b ? 'Edytuj książkę' : 'Nowa książka';
+    $('mb-title').value = b ? b.title : ''; $('mb-author').value = b ? (b.author || '') : ''; $('mb-series').value = b ? (b.series || '') : '';
+    $('mb-pages').value = b && b.pages ? b.pages : ''; $('mb-cover').value = b ? (b.cover || '') : ''; $('mb-tags').value = b ? (b.tags || []).join(', ') : '';
+    $('mb-status').value = b ? b.status : 'reading'; $('mb-rating').value = b && b.rating != null ? String(b.rating) : '';
+    $('mb-start').value = b ? (b.started || '') : R.today(); $('mb-finish').value = b ? (b.finished || '') : ''; $('mb-note').value = b ? (b.note || '') : '';
+    var used = {}; GENRES.forEach(function (g) { used[g] = 1; }); st.books.forEach(function (x) { (x.tags || []).forEach(function (t) { used[t] = 1; }); });
+    $('mb-taglist').innerHTML = Object.keys(used).map(function (t) { return '<option value="' + esc(t) + '">'; }).join('');
+    $('mb-del').hidden = !b;
+    $('m-book').classList.add('on'); $('mb-title').focus();
+  }
+  function closeBook() { $('m-book').classList.remove('on'); bookEditId = null; }
+  function saveBook() {
+    var title = $('mb-title').value.trim(); if (!title) return toast('Podaj tytuł', 'err');
+    var tags = $('mb-tags').value.split(/[,;]/).map(function (t) { return t.trim().toLowerCase(); }).filter(Boolean).filter(function (t, i, a) { return a.indexOf(t) === i; });
+    var status = $('mb-status').value, rt = R.num($('mb-rating').value), pages = R.num($('mb-pages').value) || 0;
+    var cover = $('mb-cover').value.trim(); if (cover && !/^https?:\/\//i.test(cover)) return toast('Link do okładki powinien zaczynać się od https://', 'err');
+    var rec = { title: title, author: $('mb-author').value.trim(), series: $('mb-series').value.trim(), pages: pages, cover: cover, tags: tags, status: status,
+      rating: rt >= 1 && rt <= 5 ? rt : null, started: $('mb-start').value || null, finished: $('mb-finish').value || null, note: $('mb-note').value.trim() };
+    if (status === 'done' && !rec.finished) rec.finished = R.today();
+    if (status !== 'done') rec.finished = null;
+    if (bookEditId) { var b = R.bookById(st, bookEditId); Object.assign(b, rec); }
+    else { st.books.push(Object.assign({ id: 'b_' + Date.now().toString(36), startPage: 0 }, rec)); }
+    persist(); closeBook(); renderAll(); toast('Zapisano książkę', 'ok');
   }
 
   /* ---------------- USTAWIENIA ---------------- */
@@ -495,8 +548,9 @@
     else if (a === 'popdelw') { st.workouts = st.workouts.filter(function (w) { return w.id !== t.dataset.id; }); persist(); closePop(); renderAll(); }
     else if (a === 'popaddgym') { st.workouts.push({ id: 'w_' + t.dataset.d + '_gym_' + Date.now().toString(36), date: t.dataset.d, kind: 'gym', src: 'ręcznie' }); persist(); closePop(); renderAll(); }
     else if (a === 'add') openAdd(t.dataset.t);
+    else if (a === 'newbook') openBook(null);
+    else if (a === 'editbook') openBook(t.dataset.id);
     else if (a === 'bookpage') { var bid = t.dataset.id, pv = R.num($('bk-p-' + bid).value), bdt = $('bk-d-' + bid).value; if (pv == null || pv < 0 || !bdt) return toast('Podaj datę i stronę', 'err'); R.setPage(st, bid, bdt, pv); persist(); renderAll(); toast('Zapisano stronę ' + pv, 'ok'); }
-    else if (a === 'addbook') { var ti = $('nb-t').value.trim(); if (!ti) return toast('Podaj tytuł', 'err'); var nid = 'b_' + Date.now().toString(36), stt = $('nb-s').value; st.books.push({ id: nid, title: ti, author: $('nb-a').value.trim(), pages: R.num($('nb-p').value) || 0, status: stt, started: stt === 'reading' ? R.today() : null, startPage: 0 }); persist(); renderAll(); toast('Dodano książkę', 'ok'); }
     else if (a === 'startbook') { var sb = R.bookById(st, t.dataset.id); if (sb) { sb.status = 'reading'; sb.started = sb.started || R.today(); persist(); renderAll(); } }
     else if (a === 'delbook') { if (confirm('Usunąć książkę wraz z jej wpisami stron?')) { st.books = st.books.filter(function (b) { return b.id !== t.dataset.id; }); st.reading = st.reading.filter(function (r) { return r.bookId !== t.dataset.id; }); persist(); renderAll(); } }
     else if (a === 'off') { var m = t.dataset.mon; if (st.offWeeks[m] != null) delete st.offWeeks[m]; else st.offWeeks[m] = 'wolny'; persist(); renderAll(); }
@@ -539,8 +593,11 @@
     $('btn-add').addEventListener('click', function () { openAdd(); });
     $('btn-close').addEventListener('click', closeAdd); $('btn-cancel').addEventListener('click', closeAdd);
     $('btn-save').addEventListener('click', saveEntry);
+    $('mb-save').addEventListener('click', saveBook); $('mb-cancel').addEventListener('click', closeBook); $('mb-close').addEventListener('click', closeBook);
+    $('mb-del').addEventListener('click', function () { if (bookEditId && confirm('Usunąć książkę wraz z jej wpisami stron?')) { st.books = st.books.filter(function (b) { return b.id !== bookEditId; }); st.reading = st.reading.filter(function (r) { return r.bookId !== bookEditId; }); persist(); closeBook(); renderAll(); } });
+    $('m-book').addEventListener('click', function (e) { if (e.target === this) closeBook(); });
     document.addEventListener('change', function (e) { if (e.target.id === 'imp-file') onImport(e); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAdd(); closePop(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAdd(); closePop(); closeBook(); } });
     var t0 = 'home'; try { t0 = localStorage.getItem('lifeos_rtg_tab') || 'home'; } catch (e) { }
     if (!{ home: 1, cons: 1, body: 1, health: 1, lib: 1, log: 1, set: 1 }[t0]) t0 = 'home';
     setTab(t0);
