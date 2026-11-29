@@ -10,7 +10,8 @@
   var KEY = 'lifeos_rtg_v1';
   var LEGACY_KEY = 'lifeos_trainings_month_v1';
   var BODY_KEY = 'lifeos_body_metrics_v1';
-  var GOALS = ['gym', 'run', 'kcal', 'read'];
+  var GOALS = ['gym', 'run', 'read'];          // cele, które liczą się do zaliczenia tygodnia
+  var ALL = ['gym', 'run', 'kcal', 'read'];    // + dieta: tylko informacyjnie (średnie tygodnia), bez wpływu na zaliczenie
 
   function defaults() {
     return {
@@ -186,12 +187,18 @@
     var kBad = days.filter(function (d) { return d.kcalState === 'over' || d.kcalState === 'under' || d.kcalState === 'lowp' || (phase === 'past' && d.kcalState === 'unknown'); }).length;
     var kPending = days.filter(function (d) { return d.kcalState === 'open' || (phase === 'current' && d.kcalState === 'unknown'); }).length;
     var kT = Math.min(7, g.kcalDaysPerWeek);
+    // dieta informacyjnie: średnie dzienne z dni z danymi, bez wpływu na wynik tygodnia
+    var kd = days.filter(function (d) { return d.kcal > 0; }), pd = days.filter(function (d) { return d.protein > 0 && d.kcal > 0; });
+    var avgK = kd.length ? sum(kd.map(function (d) { return d.kcal; })) / kd.length : null;
+    var avgP = pd.length ? sum(pd.map(function (d) { return d.protein; })) / pd.length : null;
+    var kTarget = (g.kcalMin + g.kcalMax) / 2;
     var kLvl;
-    if (kOk >= kT) kLvl = 'hit';
-    else if (phase === 'past') kLvl = kOk / kT >= 0.6 ? 'part' : 'miss';
-    else if (phase === 'future') kLvl = 'future';
-    else if (kOk + kPending < kT) kLvl = 'lost';
-    else kLvl = kBad >= (7 - kT) ? 'behind' : 'ok';
+    if (phase === 'future' || avgK == null) kLvl = 'future';
+    else {
+      var inRange = avgK >= g.kcalMin && avgK <= g.kcalMax, pOk = avgP == null || avgP >= g.proteinMin;
+      var near = avgK >= g.kcalMin * 0.9 && avgK <= g.kcalMax * 1.1;
+      kLvl = inRange && pOk ? 'hit' : (near ? 'part' : 'miss');
+    }
 
     var w = {
       mon: mon, sun: sun, phase: phase, elapsed: elapsed, left: left, days: days,
@@ -199,12 +206,14 @@
       gym: { done: gymN, target: g.gymPerWeek, lvl: lvlCount(gymN, g.gymPerWeek, phase, elapsed, left, true) },
       run: { done: runKm, target: g.runKmPerWeek, lvl: lvlCount(runKm, g.runKmPerWeek, phase, elapsed, left, false) },
       read: { done: pages, target: g.pagesPerWeek, lvl: lvlCount(pages, g.pagesPerWeek, phase, elapsed, left, false) },
-      kcal: { done: kOk, target: kT, bad: kBad, pending: kPending, lvl: kLvl }
+      kcal: { done: kOk, target: kT, bad: kBad, pending: kPending, lvl: kLvl, info: true,
+              avg: avgK == null ? null : Math.round(avgK), avgProtein: avgP == null ? null : Math.round(avgP), n: kd.length, nProt: pd.length,
+              kTarget: Math.round(kTarget), kMin: g.kcalMin, kMax: g.kcalMax, pTarget: g.proteinMin }
     };
-    // nadwyżka jednego celu pokrywa braki innego (jak w starym module); kalorie max 100%
+    // nadwyżka jednego celu pokrywa braki innego (jak w starym module); dieta nie liczy się do wyniku
     var ratios = GOALS.map(function (k) {
-      var o = w[k], r = o.target > 0 ? o.done / o.target : 1;
-      return k === 'kcal' ? Math.min(1, r) : r;
+      var o = w[k];
+      return o.target > 0 ? o.done / o.target : 1;
     });
     var avg = sum(ratios) / ratios.length;
     w.score = Math.round(100 * avg);
@@ -282,7 +291,7 @@
 
     function lastN(n) { return pastAll.slice(-n); }
     var rates = {};
-    GOALS.concat(['all']).forEach(function (k) {
+    ALL.concat(['all']).forEach(function (k) {
       rates[k] = { w4: rate(lastN(4), k), w12: rate(lastN(12), k), season: rate(seasonPast, k) };
     });
 
@@ -300,7 +309,7 @@
       var m = monthOfWeek(w.mon);
       var o = months[m] || (months[m] = { ym: m, weeks: 0, closed: 0, gym: 0, run: 0, kcal: 0, read: 0, gymSum: 0, kmSum: 0, pagesSum: 0 });
       o.weeks++; if (w.closed) o.closed++;
-      GOALS.forEach(function (k) { if (w[k].lvl === 'hit') o[k]++; });
+      ALL.forEach(function (k) { if (w[k].lvl === 'hit') o[k]++; });
       o.gymSum += w.gym.done; o.kmSum += w.run.done; o.pagesSum += w.read.done;
     });
     var monthList = Object.keys(months).sort().map(function (k) { return months[k]; });
@@ -317,21 +326,19 @@
 
 
   /* ---------- ile brakuje do zamknięcia tygodnia ---------- */
-  // Tydzień jest zamknięty, gdy średnia z 4 celów (kalorie max 100%) po zaokrągleniu ≥ 100%.
+  // Tydzień jest zamknięty, gdy średnia z 3 celów (siłownia, bieg, czytanie) po zaokrągleniu ≥ 100%; dieta jest tylko informacją.
   // Brak M wyrażamy w „pełnych celach" i przeliczamy na samą jedną aktywność: km, strony lub treningi.
   function closure(st, w) {
     var g = st.goals;
     if (w.phase === 'future' || w.off) return null;
-    var ratios = GOALS.map(function (k) { var o = w[k], r = o.target > 0 ? o.done / o.target : 1; return k === 'kcal' ? Math.min(1, r) : r; });
-    var M = Math.max(0, 4 * 0.995 - sum(ratios));
-    var kcalRoom = w.kcal.pending > 0 ? Math.max(0, Math.min(w.kcal.pending, w.kcal.target - w.kcal.done)) / Math.max(1, w.kcal.target) : 0;
+    var ratios = GOALS.map(function (k) { var o = w[k]; return o.target > 0 ? o.done / o.target : 1; });
+    var M = Math.max(0, GOALS.length * 0.995 - sum(ratios));
     var closed = M <= 1e-9;
     return {
-      closed: closed, missing: M, pct: Math.round(M / 4 * 100),
+      closed: closed, missing: M, pct: Math.round(M / GOALS.length * 100),
       km: closed ? 0 : r1(M * g.runKmPerWeek),
       pages: closed ? 0 : Math.ceil(M * g.pagesPerWeek - 1e-9),
       gym: closed ? 0 : Math.ceil(M * g.gymPerWeek - 1e-9),
-      kcalDays: Math.round(kcalRoom * w.kcal.target),
       perDayPages: closed || w.left <= 0 ? 0 : Math.ceil(M * g.pagesPerWeek / w.left),
       left: w.left
     };
@@ -361,12 +368,6 @@
       var pg = Math.max(0, Math.round(rd.target - rd.done));
       out.push({ key: 'read', lvl: rd.lvl, title: 'Czytanie: jeszcze ' + pg + ' ' + plural(pg, 'strona', 'strony', 'stron'),
         sub: 'to ' + Math.ceil(pg / Math.max(1, left)) + ' str./dzień przez ' + ds });
-    }
-    var k = w.kcal;
-    if (k.lvl !== 'hit') {
-      var kn = k.target - k.done;
-      out.push({ key: 'kcal', lvl: k.lvl, title: 'Kalorie i białko: jeszcze ' + kn + ' ' + plural(kn, 'dzień', 'dni', 'dni') + ' w normie',
-        sub: k.lvl === 'lost' ? 'cel tygodnia nie do zaliczenia — celuj w kolejny' : 'zapas pomyłek: ' + Math.max(0, (7 - k.target) - k.bad) });
     }
     return out;
   }

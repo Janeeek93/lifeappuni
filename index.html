@@ -1381,20 +1381,28 @@ function renderTrainingGoals(){
   const META = {
     gym:  { color:'var(--dc-gym)',  icon:'fitness_center', name:'Siłownia', unit:'' },
     run:  { color:'var(--dc-run)',  icon:'directions_run', name:'Bieganie', unit:' km' },
-    kcal: { color:'var(--dc-kcal)', icon:'restaurant',     name:'Kalorie',  unit:' dni' },
     read: { color:'var(--dc-read)', icon:'menu_book',      name:'Czytanie', unit:' str.' }
   };
   const done = w.closed, R0 = 45, C0 = 2*Math.PI*R0;
   const ringCol = done ? 'var(--dc-pos)' : w.score > 60 ? 'var(--dc-acc)' : 'var(--dc-kcal)';
   const title = sum.seasonStarted && !w.warm ? 'Tydzień '+w.idx+' z '+st.season.weeks : 'Rozgrzewka';
   const hist = sum.weeks.filter(x=>x.phase==='past' && !x.off).slice(-12);
-  const rows = ['gym','run','kcal','read'].map(k=>{
+  const rows = ['gym','run','read'].map(k=>{
     const o = w[k], m = META[k];
     const pct = o.target>0 ? Math.min(100, Math.round(100*o.done/o.target)) : 100;
     const val = k==='run' ? (Math.round(o.done*10)/10) : Math.round(o.done);
     const col = pct>=100 ? 'var(--dc-pos)' : m.color;
     return `<div class="rtgc-r"><span class="material-symbols-outlined" style="color:${col}">${m.icon}</span><span class="nm">${m.name}</span><div class="dc-bar thin"><i style="width:${pct}%;background:${col}"></i></div><span class="vl">${val}<small> / ${o.target}${m.unit}</small></span></div>`;
   }).join('');
+  const kd = w.kcal;
+  const dietRow = (icon, nm, avg, target, unit, ok) => {
+    const pct = avg!=null && target>0 ? Math.min(100, Math.round(100*avg/target)) : 0;
+    const col = avg==null ? 'var(--dc-line2)' : (ok ? 'var(--dc-pos)' : 'var(--dc-kcal)');
+    return `<div class="rtgc-r"><span class="material-symbols-outlined" style="color:${col}">${icon}</span><span class="nm">${nm}</span><div class="dc-bar thin"><i style="width:${pct}%;background:${col}"></i></div><span class="vl">${avg==null?'—':avg.toLocaleString('pl-PL')}<small> / ${target.toLocaleString('pl-PL')}${unit}</small></span></div>`;
+  };
+  const diet = `<div class="rtgc-diet"><div class="rtgc-dh"><span>Dieta — średnia dzienna</span><span>${kd.n} ${plN(kd.n,'dzień','dni','dni')} z danymi · nie wlicza się do wyniku</span></div>
+    ${dietRow('restaurant','Kalorie', kd.avg, kd.kTarget, ' kcal', kd.avg!=null && kd.avg>=kd.kMin && kd.avg<=kd.kMax)}
+    ${dietRow('egg_alt','Białko', kd.avgProtein, kd.pTarget, ' g', kd.avgProtein!=null && kd.avgProtein>=kd.pTarget)}</div>`;
   let close = '';
   if(c && !c.closed && w.phase==='current'){
     close = `<div class="rtgc-close"><b>Do zamknięcia tygodnia</b> <span class="o">${String(c.km).replace('.',',')} km</span><span class="or">albo</span><span class="o">${c.pages} str.</span><span class="or">albo</span><span class="o">${c.gym} ${plN(c.gym,'trening','treningi','treningów')}</span></div>`;
@@ -1411,7 +1419,7 @@ function renderTrainingGoals(){
         <div class="rtgc-hist" title="Ostatnie tygodnie">${hist.map(x=>`<i class="${x.closed?'d':x.score>=40?'p':''}" title="${x.mon}: ${x.score}%"></i>`).join('')}${sum.seasonStarted?`<span style="font-size:11px;color:var(--dc-mut);margin-left:6px">seria ${sum.streak} tyg.</span>`:''}</div>
       </div>
     </div>
-    ${(close||book)?`<div class="rtgc-foot">${close}${book}</div>`:''}`;
+    <div class="rtgc-foot">${diet}${close}${book}</div>`;
   renderDashTodo();
 }
 

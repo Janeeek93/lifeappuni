@@ -13,7 +13,7 @@
   var G = {
     gym:  { name: 'Siłownia', ic: 'fitness_center', color: 'var(--rg-gym)', unit: 'treningi' },
     run:  { name: 'Bieganie', ic: 'directions_run', color: 'var(--rg-run)', unit: 'km' },
-    kcal: { name: 'Kalorie + białko', ic: 'restaurant', color: 'var(--rg-kcal)', unit: 'dni w normie' },
+    kcal: { name: 'Dieta (info)', ic: 'restaurant', color: 'var(--rg-kcal)', unit: 'kcal' },
     read: { name: 'Czytanie', ic: 'menu_book', color: 'var(--rg-read)', unit: 'stron' }
   };
   var LV = { hit: 'Zaliczone', ok: 'W normie', behind: 'Do tyłu', lost: 'Stracone', part: 'Prawie', miss: 'Pudło', future: '—' };
@@ -36,7 +36,7 @@
   function S() { return R.summary(st); }
   function val(k, o) {
     if (k === 'run') return fmt(o.done) + ' / ' + fmt(o.target) + ' km';
-    if (k === 'kcal') return o.done + ' / ' + o.target + ' dni';
+    if (k === 'kcal') return (o.avg == null ? '—' : fmt(o.avg, 0)) + ' / ' + fmt(o.kTarget, 0) + ' kcal śr.';
     if (k === 'read') return fmt(o.done, 0) + ' / ' + fmt(o.target, 0) + ' str.';
     return o.done + ' / ' + o.target;
   }
@@ -61,7 +61,7 @@
   }
   function matrixRow(k, w) {
     var o = w[k], g = G[k];
-    var pct = o.target > 0 ? Math.min(100, Math.round(100 * o.done / o.target)) : 100;
+    var pct = k === 'kcal' ? (o.avg != null && o.kTarget > 0 ? Math.min(100, Math.round(100 * o.avg / o.kTarget)) : 0) : (o.target > 0 ? Math.min(100, Math.round(100 * o.done / o.target)) : 100);
     var cells = w.days.map(function (d) {
       var cls = 'rg-cell ' + k + (d.today ? ' today' : ''), txt = '';
       if (k === 'gym') { if (d.gym) { cls += ' has'; txt = d.gymMin ? Math.round(d.gymMin) + '′' : '✓'; if (d.gym > 1) txt += '×' + d.gym; } else if (d.future) cls += ' fut'; else txt = '·'; }
@@ -82,7 +82,7 @@
   }
   function roadTile(w) {
     var title = (w.warm ? 'Rozgrzewka' : 'Tydzień ' + w.idx) + ' · ' + rng(w.mon) + (w.off ? ' · wolny (' + w.offReason + ')' : ' · wynik ' + w.score + '%') +
-      '\n🏋 ' + w.gym.done + '/' + w.gym.target + '  🏃 ' + fmt(w.run.done) + '/' + w.run.target + ' km  🍽 ' + w.kcal.done + '/' + w.kcal.target + ' dni  📖 ' + fmt(w.read.done, 0) + '/' + w.read.target;
+      '\n🏋 ' + w.gym.done + '/' + w.gym.target + '  🏃 ' + fmt(w.run.done) + '/' + w.run.target + ' km  🍽 ' + (w.kcal.avg == null ? '—' : w.kcal.avg + ' kcal śr.') + '  📖 ' + fmt(w.read.done, 0) + '/' + w.read.target;
     var cls = 'rg-wk' + (w.closed ? ' closed' : '') + (w.phase === 'current' ? ' cur' : '') + (w.off ? ' off' : '');
     return '<div class="' + cls + '" title="' + esc(title) + '">' + ['gym', 'run', 'kcal', 'read'].map(function (k) { return '<i style="background:' + (w.phase === 'future' ? 'var(--rg-line)' : lvColor(w[k].lvl)) + '"></i>'; }).join('') + '</div>';
   }
@@ -120,6 +120,7 @@
       '<div class="rg-mrow head"><div class="rg-mname">Cel</div>' + vw.days.map(function (d, i) { return '<div class="c' + (d.today ? ' today' : '') + '" style="text-align:center">' + DAYS[i] + ' ' + (+d.date.slice(8)) + '</div>'; }).join('') + '<div class="rg-mst">Status</div></div>' +
       ['gym', 'run', 'kcal', 'read'].map(function (k) { return matrixRow(k, vw); }).join('') + '</div></div>';
     h += closeHtml(s);
+    h += dietHtml(vw);
     h += '<div class="rg-grid2"><div class="rg-card"><div class="rg-card-h"><h3>Do zrobienia</h3><span class="sub">do zamknięcia tygodnia brakuje ' + Math.max(0, 100 - s.cur.score) + ' pkt proc.</span></div>' + todoHtml(s) + '</div>' +
       '<div class="rg-card"><div class="rg-card-h"><h3>Konsekwencja</h3><span class="sub">% tygodni z zaliczonym celem</span></div><div class="rg-card-b" style="padding:0">' + ratesTable(s) + '</div></div></div>';
     h += '<div class="rg-card"><div class="rg-card-h"><h3>Droga do chwały</h3><span class="sub">' + esc(st.season.name) + ' · ' + st.season.weeks + ' tygodni od ' + dmy(st.season.start) + '</span></div><div class="rg-card-b">' + roadHtml(s) + '</div></div>';
@@ -132,10 +133,33 @@
     opts.push('<div class="o"><span class="material-symbols-outlined" style="color:' + G.run.color + '">directions_run</span><b>' + fmt(c.km) + ' km</b><small>biegu</small></div>');
     opts.push('<div class="o"><span class="material-symbols-outlined" style="color:' + G.read.color + '">menu_book</span><b>' + c.pages + '</b><small>' + pl(c.pages, 'strona', 'strony', 'stron') + '</small></div>');
     opts.push('<div class="o"><span class="material-symbols-outlined" style="color:' + G.gym.color + '">fitness_center</span><b>' + c.gym + '</b><small>' + pl(c.gym, 'trening', 'treningi', 'treningów') + '</small></div>');
-    var note = 'Każdy z 4 celów to ¼ tygodnia, więc braki możesz przykryć jedną aktywnością albo mieszać (np. połowa km + połowa stron). ' +
-      (c.kcalDays > 0 ? 'Kalorie: jeszcze ' + c.kcalDays + ' ' + pl(c.kcalDays, 'dzień', 'dni', 'dni') + ' w normie też się liczy. ' : 'Kalorie już nie dodadzą punktów w tym tygodniu. ') +
+    var note = 'Każdy z 3 celów (siłownia, bieg, czytanie) to ⅓ tygodnia, więc braki możesz przykryć jedną aktywnością albo mieszać (np. połowa km + połowa stron). ' +
+      'Dieta nie wlicza się do zaliczenia tygodnia. ' +
       (c.perDayPages > 0 ? 'Samymi stronami to ' + c.perDayPages + ' str./dzień przez ' + c.left + ' ' + pl(c.left, 'dzień', 'dni', 'dni') + '.' : '');
     return '<div class="rg-card rg-close"><div class="rg-card-h"><h3>Do zamknięcia tygodnia</h3><span class="sub">brakuje ' + c.pct + ' pkt proc. — wystarczy któraś z opcji</span></div><div class="rg-card-b"><div class="rg-close-o">' + opts.join('<span class="or">albo</span>') + '</div><p class="rg-note" style="margin:10px 0 0">' + esc(note) + '</p></div></div>';
+  }
+  function dietHtml(w) {
+    var k = w.kcal, g = st.goals;
+    if (w.phase === 'future') return '';
+    function row(label, avg, target, unit, lo, hi, goodUp) {
+      var pct = avg != null && target > 0 ? Math.min(130, Math.round(100 * avg / target)) : 0, diff = avg != null ? avg - target : null, ok;
+      if (avg == null) ok = null; else if (hi != null) ok = avg >= lo && avg <= hi; else ok = avg >= target;
+      var col = ok == null ? 'var(--rg-line2)' : (ok ? 'var(--rg-hit)' : 'var(--rg-part)');
+      return '<div class="rg-diet-r"><div class="nm">' + label + '</div><div class="v"><b>' + (avg == null ? '—' : fmt(avg, 0)) + '</b> / ' + fmt(target, 0) + ' ' + unit + '</div>' +
+        '<div class="rg-bar"><i style="width:' + Math.min(100, pct) + '%;background:' + col + '"></i></div>' +
+        '<div class="d" style="color:' + (ok == null ? 'var(--rg-mut)' : (ok ? 'var(--rg-hit)' : 'var(--rg-warn)')) + '">' + (diff == null ? 'brak danych' : (diff > 0 ? '+' : '') + fmt(diff, 0) + ' ' + unit + ' vs cel') + '</div></div>';
+    }
+    var hint = '';
+    if (k.avg != null) {
+      if (k.avg < k.kMin) hint = 'Średnio poniżej widełek — dołóż ok. ' + fmt(k.kTarget - k.avg, 0) + ' kcal dziennie.';
+      else if (k.avg > k.kMax) hint = 'Średnio powyżej widełek — obetnij ok. ' + fmt(k.avg - k.kTarget, 0) + ' kcal dziennie.';
+      else hint = 'Kalorie w widełkach ' + k.kMin + '–' + k.kMax + '.';
+      if (k.avgProtein != null && k.avgProtein < k.pTarget) hint += ' Białka brakuje średnio ' + fmt(k.pTarget - k.avgProtein, 0) + ' g dziennie — dorzuć porcję w ciągu dnia.';
+      else if (k.avgProtein != null) hint += ' Białko na celu.';
+    }
+    return '<div class="rg-card"><div class="rg-card-h"><h3>Dieta tygodnia</h3><span class="sub">średnia z ' + k.n + ' ' + R.plural(k.n, 'dnia', 'dni', 'dni') + ' z danymi · nie wlicza się do zaliczenia tygodnia</span></div><div class="rg-card-b"><div class="rg-diet">' +
+      row('Kalorie / dzień', k.avg, k.kTarget, 'kcal', k.kMin, k.kMax) + row('Białko / dzień', k.avgProtein, k.pTarget, 'g', null, null) + '</div>' +
+      (hint ? '<p class="rg-note" style="margin:12px 0 0">' + esc(hint) + '</p>' : '') + '</div></div>';
   }
   function todoHtml(s) {
     if (s.cur.phase !== 'current') return '<div class="rg-empty">—</div>';
@@ -151,7 +175,7 @@
   }
   function ratesTable(s) {
     var rows = ['gym', 'run', 'kcal', 'read', 'all'].map(function (k) {
-      var nm = k === 'all' ? '<b>Wszystkie 4</b>' : '<span class="material-symbols-outlined" style="font-size:16px;vertical-align:-3px;color:' + G[k].color + '">' + G[k].ic + '</span> ' + G[k].name;
+      var nm = k === 'all' ? '<b>Zamknięty tydzień</b>' : '<span class="material-symbols-outlined" style="font-size:16px;vertical-align:-3px;color:' + G[k].color + '">' + G[k].ic + '</span> ' + G[k].name;
       return '<tr><td>' + nm + '</td><td>' + pctCell(s.rates[k].w4) + '</td><td>' + pctCell(s.rates[k].w12) + '</td><td>' + pctCell(s.rates[k].season) + '</td></tr>';
     }).join('');
     return '<div class="rg-scroll"><table class="rg-tbl"><thead><tr><th>Cel</th><th>4 tyg.</th><th>12 tyg.</th><th>Sezon</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
@@ -171,7 +195,7 @@
       var n = y.weeks || 0, avg = function (v) { return n ? fmt(v / n) : '—'; }, pc = n ? Math.round(100 * y.closed / n) : null;
       return '<div class="rg-year' + (now ? ' now' : '') + '"><h4>' + (now ? '🏁 ' : '') + y.year + (now ? ' (Road to Glory)' : ' (archiwum)') + '</h4><div class="big">' + (pc == null ? '—' : pc + '%') + '</div><div class="rg-note" style="margin-bottom:8px">zamkniętych tygodni (' + y.closed + ' z ' + n + ')</div>' +
         '<div class="row"><span>Siłownia ≥ cel</span><b>' + y.gym + ' tyg.</b></div><div class="row"><span>Bieg ≥ cel</span><b>' + y.run + ' tyg.</b></div>' +
-        (now ? '<div class="row"><span>Kalorie ≥ cel</span><b>' + y.kcal + ' tyg.</b></div>' : '') + '<div class="row"><span>Czytanie ≥ cel</span><b>' + y.read + ' tyg.</b></div>' +
+        (now ? '<div class="row"><span>Dieta w normie (średnia)</span><b>' + y.kcal + ' tyg.</b></div>' : '') + '<div class="row"><span>Czytanie ≥ cel</span><b>' + y.read + ' tyg.</b></div>' +
         '<div class="row"><span>Średnio / tydzień</span><b>' + avg(y.gymSum) + ' tren. · ' + avg(y.kmSum) + ' km · ' + avg(y.pagesSum) + ' str.</b></div></div>';
     }
     h += '<div class="rg-card"><div class="rg-card-h"><h3>Porównanie z poprzednimi latami</h3><span class="sub">stare dane z modułu Progres — bez kalorii (nie były śledzone)</span></div><div class="rg-card-b"><div class="rg-years">' +
@@ -306,7 +330,7 @@
       inp('g-run', 'Bieganie (km / tydz.)', g.runKmPerWeek, 0.5) + inp('g-read', 'Czytanie (stron / tydz.)', g.pagesPerWeek, 10) +
       inp('g-kmin', 'Kalorie — od (kcal)', g.kcalMin, 50) + inp('g-kmax', 'Kalorie — do (kcal)', g.kcalMax, 50) + inp('g-prot', 'Białko — minimum (g / dzień)', g.proteinMin, 5) + inp('g-steps', 'Kroki — cel (dziennie)', g.stepsTarget, 500) + inp('g-sleep', 'Sen — cel (godziny)', g.sleepTarget, 0.5) + inp('g-kdays', 'Dni w normie / tydz.', g.kcalDaysPerWeek) +
       '<div class="rg-ff"><label>Start sezonu (poniedziałek)</label><input id="g-start" type="date" value="' + st.season.start + '"></div></div>' +
-      '<p class="rg-note" style="margin:12px 0 0">Dzień „w normie” = kcal w widełkach i białko ≥ minimum (gdy wpisane; brak białka w danych nie blokuje dnia). Trening siłowy z zegarka krótszy niż minimum nie jest liczony. Zmiana celów przelicza także tygodnie wstecz.</p>' +
+      '<p class="rg-note" style="margin:12px 0 0">Dieta jest tylko informacją: tydzień pokazuje średnie kcal i białko vs cel, ale nie wlicza się do zaliczenia tygodnia (liczą się siłownia, bieg i czytanie). Trening siłowy z zegarka krótszy niż minimum nie jest liczony. Zmiana celów przelicza także tygodnie wstecz.</p>' +
       '<div style="margin-top:12px"><button class="rg-hbtn primary" data-act="savegoals"><span class="material-symbols-outlined">save</span>Zapisz cele</button></div></div></div>';
     var offs = Object.keys(st.offWeeks).sort();
     h += '<div class="rg-card"><div class="rg-card-h"><h3>Tygodnie wolne</h3><span class="sub">urlop, choroba — nie psują serii</span></div><div class="rg-card-b">' +

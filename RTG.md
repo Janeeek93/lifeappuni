@@ -8,9 +8,9 @@ w backupie pod kluczem `rtg`.
 
 ## Cele (domyślne, edytowalne w Ustawieniach)
 siłownia 3 treningi/tydz. (trening z zegarka < 20 min nie liczy się) · bieg 5 km/tydz. · czytanie 100 str./tydz. ·
-kalorie + białko: dzień „w normie” = 2100–2400 kcal (cel 2250) i białko ≥ 140 g (jeśli wpisane), min. 6 dni/tydz.
-Tydzień = pon–nd. Tydzień „zamknięty” = średnia realizacji 4 celów ≥ 100% (zaokrąglona do pełnych %, jak w starym module):
-nadwyżka siłowni/biegu/czytania pokrywa braki innego celu, kalorie liczą się maks. do 100%. Tygodnie wolne (`offWeeks`) nie psują serii.
+dieta (tylko informacyjnie, NIE wpływa na zaliczenie tygodnia): średnia dzienna kcal vs cel 2250 (widełki 2100–2400) i średnie białko vs 140 g, z dni z danymi.
+Tydzień = pon–nd. Tydzień „zamknięty” = średnia realizacji 3 celów (siłownia, bieg, czytanie) ≥ 100% (zaokrąglona do pełnych %, jak w starym module):
+nadwyżka siłowni/biegu/czytania pokrywa braki innego celu. Tygodnie wolne (`offWeeks`) nie psują serii.
 Sezon: 52 tygodnie od `season.start` (pn 2027-01-04); wcześniejsze tygodnie to „rozgrzewka” (nie liczą się do sezonu).
 
 ## Format danych / paczki do wczytania
@@ -31,5 +31,5 @@ Zakładka „Biblioteczka": książki (`books`) i punkty kontrolne „jestem na 
 Strony dnia = strona na koniec dnia − strona z poprzedniego punktu tej książki (przed pierwszym punktem: `startPage`, domyślnie 0;
 przerwa między punktami trafia do dnia kolejnego punktu). `days[date].pages` zostaje jako dodatkowe strony spoza biblioteczki
 (sumuje się z liczonymi). Książka przechodzi na „przeczytane", gdy strona ≥ liczba stron wydania.
-Panel „Do zamknięcia tygodnia" (`RTG.closure`): brak do 100% (4 cele po ¼, kalorie max 100%) przeliczony na samą jedną aktywność —
+Panel „Do zamknięcia tygodnia" (`RTG.closure`): brak do 100% (3 cele po ⅓) przeliczony na samą jedną aktywność —
 km, strony albo treningi — plus info, czy kalorie jeszcze mogą dodać punkty.
