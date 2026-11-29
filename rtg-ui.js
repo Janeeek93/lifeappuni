@@ -119,10 +119,23 @@
     h += '<div class="rg-card"><div class="rg-card-h"><div style="display:flex;align-items:center;gap:6px"><button class="rg-ibtn" style="color:var(--rg-ink2)" data-act="wk" data-o="-1" title="Wcześniejszy tydzień"><span class="material-symbols-outlined">chevron_left</span></button><h3>' + navTitle + ' · ' + rng(vw.mon) + '</h3><button class="rg-ibtn" style="color:var(--rg-ink2)" data-act="wk" data-o="1" title="Następny tydzień"><span class="material-symbols-outlined">chevron_right</span></button>' + (weekOff !== 0 ? '<button class="rg-hbtn sm" data-act="wk" data-o="0">Wróć do bieżącego</button>' : '') + '</div><span class="sub">' + (vw.off ? 'tydzień wolny — nie liczy się do serii' : 'wynik tygodnia: ' + vw.score + '% · kliknij komórkę, żeby dodać') + '</span></div><div class="rg-matrix">' +
       '<div class="rg-mrow head"><div class="rg-mname">Cel</div>' + vw.days.map(function (d, i) { return '<div class="c' + (d.today ? ' today' : '') + '" style="text-align:center">' + DAYS[i] + ' ' + (+d.date.slice(8)) + '</div>'; }).join('') + '<div class="rg-mst">Status</div></div>' +
       ['gym', 'run', 'kcal', 'read'].map(function (k) { return matrixRow(k, vw); }).join('') + '</div></div>';
+    h += closeHtml(s);
     h += '<div class="rg-grid2"><div class="rg-card"><div class="rg-card-h"><h3>Do zrobienia</h3><span class="sub">do zamknięcia tygodnia brakuje ' + Math.max(0, 100 - s.cur.score) + ' pkt proc.</span></div>' + todoHtml(s) + '</div>' +
       '<div class="rg-card"><div class="rg-card-h"><h3>Konsekwencja</h3><span class="sub">% tygodni z zaliczonym celem</span></div><div class="rg-card-b" style="padding:0">' + ratesTable(s) + '</div></div></div>';
     h += '<div class="rg-card"><div class="rg-card-h"><h3>Droga do chwały</h3><span class="sub">' + esc(st.season.name) + ' · ' + st.season.weeks + ' tygodni od ' + dmy(st.season.start) + '</span></div><div class="rg-card-b">' + roadHtml(s) + '</div></div>';
     $('v-home').innerHTML = h;
+  }
+  function closeHtml(s) {
+    var c = s.close; if (!c || s.cur.phase !== 'current') return '';
+    if (c.closed) return '<div class="rg-card rg-close ok"><div class="rg-card-b"><b>Tydzień zamknięty 🏆</b> — reszta to bonus.</div></div>';
+    var pl = R.plural, opts = [];
+    opts.push('<div class="o"><span class="material-symbols-outlined" style="color:' + G.run.color + '">directions_run</span><b>' + fmt(c.km) + ' km</b><small>biegu</small></div>');
+    opts.push('<div class="o"><span class="material-symbols-outlined" style="color:' + G.read.color + '">menu_book</span><b>' + c.pages + '</b><small>' + pl(c.pages, 'strona', 'strony', 'stron') + '</small></div>');
+    opts.push('<div class="o"><span class="material-symbols-outlined" style="color:' + G.gym.color + '">fitness_center</span><b>' + c.gym + '</b><small>' + pl(c.gym, 'trening', 'treningi', 'treningów') + '</small></div>');
+    var note = 'Każdy z 4 celów to ¼ tygodnia, więc braki możesz przykryć jedną aktywnością albo mieszać (np. połowa km + połowa stron). ' +
+      (c.kcalDays > 0 ? 'Kalorie: jeszcze ' + c.kcalDays + ' ' + pl(c.kcalDays, 'dzień', 'dni', 'dni') + ' w normie też się liczy. ' : 'Kalorie już nie dodadzą punktów w tym tygodniu. ') +
+      (c.perDayPages > 0 ? 'Samymi stronami to ' + c.perDayPages + ' str./dzień przez ' + c.left + ' ' + pl(c.left, 'dzień', 'dni', 'dni') + '.' : '');
+    return '<div class="rg-card rg-close"><div class="rg-card-h"><h3>Do zamknięcia tygodnia</h3><span class="sub">brakuje ' + c.pct + ' pkt proc. — wystarczy któraś z opcji</span></div><div class="rg-card-b"><div class="rg-close-o">' + opts.join('<span class="or">albo</span>') + '</div><p class="rg-note" style="margin:10px 0 0">' + esc(note) + '</p></div></div>';
   }
   function todoHtml(s) {
     if (s.cur.phase !== 'current') return '<div class="rg-empty">—</div>';
@@ -249,16 +262,39 @@
     st.workouts.forEach(function (w) { rows.push({ d: w.date, t: 'w', id: w.id, k: w.kind, w: w }); });
     Object.keys(st.days).forEach(function (d) { var x = st.days[d]; if (x && (x.kcal || x.pages || x.protein)) rows.push({ d: d, t: 'd', x: x }); });
     st.body.forEach(function (b) { rows.push({ d: b.date, t: 'b', b: b }); });
+    st.reading.forEach(function (r) { rows.push({ d: r.date, t: 'r', r: r }); });
     rows.sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
     var h = '<div class="rg-card"><div class="rg-card-h"><h3>Dziennik</h3><button class="rg-hbtn sm primary" data-act="add"><span class="material-symbols-outlined">add</span>Wpis</button></div><div class="rg-scroll"><table class="rg-tbl"><thead><tr><th>Data</th><th>Typ</th><th>Szczegóły</th><th>Źródło</th><th></th></tr></thead><tbody>' +
       (rows.slice(0, 120).map(function (r) {
         var ty, det, src = '', del;
         if (r.t === 'w') { var w = r.w; ty = r.k === 'gym' ? 'Siłownia' : (r.k === 'run' ? 'Bieg' : 'Inny'); det = [w.min ? w.min + ' min' : '', w.km ? fmt(w.km) + ' km' : '', w.avgHr ? 'tętno ' + Math.round(w.avgHr) : '', w.kcal ? Math.round(w.kcal) + ' kcal' : ''].filter(Boolean).join(' · '); src = w.src || 'ręcznie'; del = 'data-act="delw" data-id="' + esc(r.id) + '"'; }
         else if (r.t === 'd') { var x = r.x; ty = 'Dzień'; det = [x.kcal ? Math.round(x.kcal) + ' kcal' : '', x.protein ? 'białko ' + Math.round(x.protein) + ' g' : '', x.pages ? x.pages + ' str.' : '', x.steps ? Math.round(x.steps) + ' kroków' : ''].filter(Boolean).join(' · '); del = 'data-act="delday" data-d="' + r.d + '"'; }
+        else if (r.t === 'r') { var bk2 = R.bookById(st, r.r.bookId); ty = 'Czytanie'; det = (bk2 ? bk2.title : '?') + ' · str. ' + r.r.page; del = 'data-act="delread" data-id="' + esc(r.r.bookId) + '" data-d="' + r.d + '"'; }
         else { var b = r.b; ty = 'Pomiar'; det = [b.weight != null ? fmt(b.weight) + ' kg' : '', b.bf != null ? fmt(b.bf) + '% BF' : '', b.lean != null ? fmt(b.lean) + ' kg beztł.' : '', b.waist != null ? 'talia ' + fmt(b.waist) : ''].filter(Boolean).join(' · '); del = 'data-act="delbody" data-d="' + r.d + '"'; }
         return '<tr><td>' + dmy(r.d) + '</td><td>' + ty + '</td><td>' + esc(det) + '</td><td class="rg-note">' + esc(src) + '</td><td class="r"><button class="rg-ibtn" ' + del + '><span class="material-symbols-outlined">delete</span></button></td></tr>';
       }).join('') || '<tr><td colspan="5" class="rg-empty">Pusto. Dodaj wpis albo wczytaj paczkę danych w Ustawieniach.</td></tr>') + '</tbody></table></div></div>';
     $('v-log').innerHTML = h;
+  }
+
+  /* ---------------- BIBLIOTECZKA ---------------- */
+  function renderLib() {
+    var today = R.today(), L = R.library(st, today);
+    var cur = L.filter(function (b) { return b.status === 'reading'; }), done = L.filter(function (b) { return b.status === 'done'; }), q = L.filter(function (b) { return b.status === 'queued'; });
+    function card(b) {
+      var chk = R.bookChecks(st, b.id), last = chk.length ? chk[chk.length - 1] : null;
+      var perDay = b.started && b.page > 0 ? Math.round(b.page / Math.max(1, R.diffDays(today, b.started) + 1)) : null;
+      var eta = perDay && b.left ? Math.ceil(b.left / perDay) : null;
+      return '<div class="rg-book"><div class="rg-book-h"><div><div class="t">' + esc(b.title) + '</div><div class="s">' + esc([b.author, b.series].filter(Boolean).join(' · ')) + '</div></div><button class="rg-ibtn" data-act="delbook" data-id="' + esc(b.id) + '" title="Usuń książkę i jej wpisy"><span class="material-symbols-outlined">delete</span></button></div>' +
+        '<div class="rg-bar"><i style="width:' + (b.pct || 0) + '%"></i></div>' +
+        '<div class="rg-book-m"><b>' + b.page + '</b> / ' + (b.total || '?') + ' str.' + (b.pct != null ? ' · ' + b.pct + '%' : '') + (b.left != null && b.status === 'reading' ? ' · zostało ' + b.left : '') + '</div>' +
+        '<div class="rg-note">' + (b.status === 'done' ? 'skończona ' + (b.finished ? dmy(b.finished) : '') : 'w tym tygodniu: ' + b.weekPages + ' str.' + (perDay ? ' · średnio ' + perDay + ' str./dzień' + (eta ? ' → koniec za ok. ' + eta + ' ' + R.plural(eta, 'dzień', 'dni', 'dni') : '') : '') + (last ? ' · ostatni wpis ' + dm(last.date) : '')) + '</div>' +
+        (b.status === 'reading' ? '<div class="rg-book-f"><input type="date" id="bk-d-' + esc(b.id) + '" value="' + today + '"><input id="bk-p-' + esc(b.id) + '" inputmode="numeric" placeholder="jestem na str." value="' + (b.page || '') + '"><button class="rg-hbtn sm primary" data-act="bookpage" data-id="' + esc(b.id) + '">Zapisz</button></div>' : '') + '</div>';
+    }
+    var h = '<div class="rg-card"><div class="rg-card-h"><h3>Teraz czytam</h3><span class="sub">podawaj stronę, na której kończysz dzień — strony tygodnia liczą się z różnic</span></div><div class="rg-card-b">' + (cur.length ? '<div class="rg-books">' + cur.map(card).join('') + '</div>' : '<div class="rg-empty">Nic nie czytasz — dodaj książkę poniżej.</div>') + '</div></div>';
+    h += '<div class="rg-card"><div class="rg-card-h"><h3>Dodaj książkę</h3></div><div class="rg-card-b"><div class="rg-ffg"><div class="rg-ff"><label>Tytuł</label><input id="nb-t"></div><div class="rg-ff"><label>Autor</label><input id="nb-a"></div><div class="rg-ff"><label>Liczba stron (to wydanie)</label><input id="nb-p" inputmode="numeric"></div><div class="rg-ff"><label>Status</label><select id="nb-s"><option value="reading">Czytam</option><option value="queued">Do przeczytania</option></select></div></div><div style="margin-top:10px"><button class="rg-hbtn primary" data-act="addbook">Dodaj</button></div></div></div>';
+    if (q.length) h += '<div class="rg-card"><div class="rg-card-h"><h3>Do przeczytania</h3></div><div class="rg-card-b"><div class="rg-books">' + q.map(function (b) { return '<div class="rg-book"><div class="rg-book-h"><div><div class="t">' + esc(b.title) + '</div><div class="s">' + esc(b.author || '') + (b.total ? ' · ' + b.total + ' str.' : '') + '</div></div><div><button class="rg-hbtn sm" data-act="startbook" data-id="' + esc(b.id) + '">Zacznij</button> <button class="rg-ibtn" data-act="delbook" data-id="' + esc(b.id) + '"><span class="material-symbols-outlined">delete</span></button></div></div></div>'; }).join('') + '</div></div></div>';
+    h += '<div class="rg-card"><div class="rg-card-h"><h3>Przeczytane</h3><span class="sub">' + done.length + ' ' + R.plural(done.length, 'książka', 'książki', 'książek') + (done.length ? ' · ' + fmt(done.reduce(function (a, b) { return a + (b.total || 0); }, 0), 0) + ' str.' : '') + '</span></div><div class="rg-card-b">' + (done.length ? '<div class="rg-books">' + done.map(card).join('') + '</div>' : '<div class="rg-empty">Jeszcze nic. Książka trafia tu sama, gdy wpiszesz ostatnią stronę.</div>') + '</div></div>';
+    $('v-lib').innerHTML = h;
   }
 
   /* ---------------- USTAWIENIA ---------------- */
@@ -335,7 +371,12 @@
       var mr = manualOf(date, 'run'), wr = wsOf(date, 'run').filter(function (w) { return w !== mr; });
       html += (wr.length ? '<div class="rg-note">Z zegarka: ' + wr.map(function (w) { return fmt(w.km || 0) + ' km'; }).join(', ') + '</div>' : '') + '<div class="rg-ff"><label>Dystans (km)' + (wr.length ? ' — dodatkowy' : '') + '</label><input id="pp-km" inputmode="decimal" value="' + (mr && mr.km ? mr.km : '') + '"></div>';
     } else if (k === 'read') {
-      html += '<div class="rg-ff"><label>Przeczytane strony</label><input id="pp-pages" inputmode="decimal" value="' + (d.pages || '') + '"></div>';
+      var rbk = st.books.filter(function (b) { return b.status === 'reading'; });
+      if (rbk.length) {
+        html += '<div class="rg-ffg"><div class="rg-ff"><label>Książka</label><select id="pp-book">' + rbk.map(function (b) { return '<option value="' + esc(b.id) + '">' + esc(b.title) + '</option>'; }).join('') + '</select></div><div class="rg-ff"><label>Jestem na stronie</label><input id="pp-page" inputmode="numeric" value="' + (R.pageOn(st, rbk[0].id, date) || '') + '"></div></div>';
+        html += '<div class="rg-note">Dziś wg wpisów: ' + (R.weekData(st, R.mondayOf(date), R.today()).days.filter(function (x) { return x.date === date; })[0].pagesLog || 0) + ' str.</div>';
+      }
+      html += '<div class="rg-ff"><label>Dodatkowe strony (poza biblioteczką)</label><input id="pp-pages" inputmode="decimal" value="' + (d.pages || '') + '"></div>';
     } else {
       html += '<div class="rg-ffg"><div class="rg-ff"><label>Kalorie</label><input id="pp-kcal" inputmode="decimal" value="' + (d.kcal || '') + '"></div><div class="rg-ff"><label>Białko (g)</label><input id="pp-prot" inputmode="decimal" value="' + (d.protein || '') + '"></div></div>';
     }
@@ -354,14 +395,17 @@
       var km = g('pp-km'), mr = manualOf(date, 'run');
       if (km > 0) { if (mr) mr.km = km; else st.workouts.push({ id: 'w_' + date + '_run_' + Date.now().toString(36), date: date, kind: 'run', km: km, src: 'ręcznie' }); }
       else if (mr) st.workouts = st.workouts.filter(function (w) { return w !== mr; });
-    } else if (k === 'read') { var pg = g('pp-pages'), d1 = dayObj(date); if (pg > 0) d1.pages = pg; else delete d1.pages; }
+    } else if (k === 'read') {
+      var pg = g('pp-pages'), d1 = dayObj(date); if (pg > 0) d1.pages = pg; else delete d1.pages;
+      var bkEl = $('pp-book'), cp = g('pp-page'); if (bkEl && bkEl.value && cp != null && cp > 0) R.setPage(st, bkEl.value, date, cp);
+    }
     else if (k === 'kcal') { var d2 = dayObj(date), kc = g('pp-kcal'), pr = g('pp-prot'); if (kc > 0) d2.kcal = kc; else delete d2.kcal; if (pr > 0) d2.protein = pr; else delete d2.protein; }
     persist(); closePop(); renderAll(); toast('Zapisano', 'ok');
   }
 
   /* ---------------- AKCJE ---------------- */
   function renderAll() {
-    ({ home: renderHome, cons: renderCons, body: renderBody, health: renderHealth, log: renderLog, set: renderSet })[tab]();
+    ({ home: renderHome, cons: renderCons, body: renderBody, health: renderHealth, lib: renderLib, log: renderLog, set: renderSet })[tab]();
   }
   function setTab(t) {
     tab = t;
@@ -375,7 +419,8 @@
     var today = R.today();
     document.querySelectorAll('#log-seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === logTab); });
     document.querySelectorAll('.lg-pane').forEach(function (p) { p.hidden = p.dataset.t !== logTab; });
-    ['lw-date', 'ld-date', 'lb-date'].forEach(function (id) { if (!$(id).value) $(id).value = today; });
+    ['lw-date', 'ld-date', 'lb-date', 'lr-date'].forEach(function (id) { if (!$(id).value) $(id).value = today; });
+    var rb = st.books.filter(function (b) { return b.status === 'reading'; }); $('lr-book').innerHTML = rb.map(function (b) { return '<option value="' + esc(b.id) + '">' + esc(b.title) + '</option>'; }).join('') || '<option value="">— dodaj książkę w Biblioteczce —</option>';
     $('m-add').classList.add('on');
   }
   function closeAdd() { $('m-add').classList.remove('on'); }
@@ -394,6 +439,11 @@
       var x = st.days[dd] || {};
       [['ld-kcal', 'kcal'], ['ld-prot', 'protein'], ['ld-pages', 'pages'], ['ld-steps', 'steps']].forEach(function (p) { var v = val1(p[0]); if (v != null) x[p[1]] = v; });
       st.days[dd] = x;
+    } else if (logTab === 'read') {
+      var rd = $('lr-date').value, bk = $('lr-book').value, pgv = val1('lr-page');
+      if (!rd || !bk) return toast('Wybierz datę i książkę', 'err');
+      if (!(pgv >= 0)) return toast('Podaj stronę', 'err');
+      R.setPage(st, bk, rd, pgv);
     } else {
       var bd = $('lb-date').value; if (!bd) return toast('Podaj datę', 'err');
       var rec = { date: bd };
@@ -416,9 +466,14 @@
     else if (a === 'popdelw') { st.workouts = st.workouts.filter(function (w) { return w.id !== t.dataset.id; }); persist(); closePop(); renderAll(); }
     else if (a === 'popaddgym') { st.workouts.push({ id: 'w_' + t.dataset.d + '_gym_' + Date.now().toString(36), date: t.dataset.d, kind: 'gym', src: 'ręcznie' }); persist(); closePop(); renderAll(); }
     else if (a === 'add') openAdd(t.dataset.t);
+    else if (a === 'bookpage') { var bid = t.dataset.id, pv = R.num($('bk-p-' + bid).value), bdt = $('bk-d-' + bid).value; if (pv == null || pv < 0 || !bdt) return toast('Podaj datę i stronę', 'err'); R.setPage(st, bid, bdt, pv); persist(); renderAll(); toast('Zapisano stronę ' + pv, 'ok'); }
+    else if (a === 'addbook') { var ti = $('nb-t').value.trim(); if (!ti) return toast('Podaj tytuł', 'err'); var nid = 'b_' + Date.now().toString(36), stt = $('nb-s').value; st.books.push({ id: nid, title: ti, author: $('nb-a').value.trim(), pages: R.num($('nb-p').value) || 0, status: stt, started: stt === 'reading' ? R.today() : null, startPage: 0 }); persist(); renderAll(); toast('Dodano książkę', 'ok'); }
+    else if (a === 'startbook') { var sb = R.bookById(st, t.dataset.id); if (sb) { sb.status = 'reading'; sb.started = sb.started || R.today(); persist(); renderAll(); } }
+    else if (a === 'delbook') { if (confirm('Usunąć książkę wraz z jej wpisami stron?')) { st.books = st.books.filter(function (b) { return b.id !== t.dataset.id; }); st.reading = st.reading.filter(function (r) { return r.bookId !== t.dataset.id; }); persist(); renderAll(); } }
     else if (a === 'off') { var m = t.dataset.mon; if (st.offWeeks[m] != null) delete st.offWeeks[m]; else st.offWeeks[m] = 'wolny'; persist(); renderAll(); }
     else if (a === 'delw') { st.workouts = st.workouts.filter(function (w) { return w.id !== t.dataset.id; }); persist(); renderAll(); }
     else if (a === 'delday') { delete st.days[t.dataset.d]; persist(); renderAll(); }
+    else if (a === 'delread') { st.reading = st.reading.filter(function (r) { return !(r.bookId === t.dataset.id && r.date === t.dataset.d); }); persist(); renderAll(); }
     else if (a === 'delbody') { st.body = st.body.filter(function (b) { return b.date !== t.dataset.d; }); persist(); renderAll(); }
     else if (a === 'savegoals') {
       var g = st.goals, n = function (id, dv) { var v = R.num($(id).value); return v == null ? dv : v; };
@@ -439,8 +494,8 @@
     rd.onload = function () {
       try {
         var p = JSON.parse(rd.result), rep = R.merge(st, p);
-        if (!rep.workouts && !rep.days && !rep.body && !(p.rtg || p).goals && !(p.rtg || p).offWeeks) return toast('Plik nie zawiera danych RTG', 'err');
-        persist(); toast('Wczytano: ' + rep.workouts + ' treningów' + (rep.replaced ? ' (' + rep.replaced + ' wpisów ręcznych zastąpiono danymi z zegarka)' : '') + ', ' + rep.days + ' dni, ' + rep.body + ' pomiarów', 'ok'); renderAll();
+        if (!rep.workouts && !rep.days && !rep.body && !rep.books && !rep.reading && !(p.rtg || p).goals && !(p.rtg || p).offWeeks) return toast('Plik nie zawiera danych RTG', 'err');
+        persist(); toast('Wczytano: ' + rep.workouts + ' treningów' + (rep.replaced ? ' (' + rep.replaced + ' wpisów ręcznych zastąpiono danymi z zegarka)' : '') + ', ' + rep.days + ' dni, ' + rep.body + ' pomiarów' + (rep.books ? ', ' + rep.books + ' książek' : '') + (rep.reading ? ', ' + rep.reading + ' wpisów czytania' : ''), 'ok'); renderAll();
       } catch (e) { toast('Nieprawidłowy plik', 'err'); }
     };
     rd.readAsText(f); ev.target.value = '';
@@ -458,7 +513,7 @@
     document.addEventListener('change', function (e) { if (e.target.id === 'imp-file') onImport(e); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAdd(); closePop(); } });
     var t0 = 'home'; try { t0 = localStorage.getItem('lifeos_rtg_tab') || 'home'; } catch (e) { }
-    if (!{ home: 1, cons: 1, body: 1, health: 1, log: 1, set: 1 }[t0]) t0 = 'home';
+    if (!{ home: 1, cons: 1, body: 1, health: 1, lib: 1, log: 1, set: 1 }[t0]) t0 = 'home';
     setTab(t0);
   });
   window.RTG_UI = { reload: function () { st = R.load(); renderAll(); } };

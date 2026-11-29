@@ -26,6 +26,8 @@
       workouts: [],   // {id,date,kind:'gym'|'run'|'other',min,km,avgHr,maxHr,kcal,src}
       days: {},       // 'YYYY-MM-DD': {kcal,protein,carbs,fat,pages,steps,sleepH,rhr,hrv}
       body: [],       // {date,weight,bf,lean,waist}
+      books: [],      // {id,title,author,pages,status:'reading'|'done'|'queued',started,finished,startPage}
+      reading: [],    // {date,bookId,page} — punkt kontrolny: na jakiej stronie skończyłem dzień
       offWeeks: {},   // 'YYYY-MM-DD'(poniedziałek): 'powód'
       updatedAt: 0
     };
@@ -59,6 +61,8 @@
       workouts: Array.isArray(st.workouts) ? st.workouts.filter(function (w) { return w && w.date; }) : [],
       days: st.days && typeof st.days === 'object' && !Array.isArray(st.days) ? st.days : {},
       body: Array.isArray(st.body) ? st.body.filter(function (b) { return b && b.date; }) : [],
+      books: Array.isArray(st.books) ? st.books.filter(function (b) { return b && b.id && b.title; }) : [],
+      reading: Array.isArray(st.reading) ? st.reading.filter(function (r) { return r && r.date && r.bookId && num(r.page) != null; }) : [],
       offWeeks: st.offWeeks && typeof st.offWeeks === 'object' ? st.offWeeks : {},
       updatedAt: st.updatedAt || 0
     };
@@ -84,9 +88,56 @@
     return st;
   }
 
+
+  /* ---------- czytanie: biblioteczka + punkty kontrolne ---------- */
+  // Strony dnia = (strona na koniec dnia) − (strona na koniec poprzedniego punktu kontrolnego tej książki).
+  // Przed pierwszym punktem książka ma startPage (domyślnie 0). Przerwa między punktami trafia do dnia kolejnego punktu.
+  function bookById(st, id) { return st.books.filter(function (b) { return b.id === id; })[0] || null; }
+  function bookChecks(st, id) {
+    return st.reading.filter(function (r) { return r.bookId === id; }).sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+  }
+  function readPagesByDay(st) {
+    var map = {};
+    st.books.forEach(function (b) {
+      var prev = num(b.startPage) || 0;
+      bookChecks(st, b.id).forEach(function (r) {
+        var pg = num(r.page), d = pg - prev;
+        if (d > 0) map[r.date] = (map[r.date] || 0) + d;
+        prev = pg;
+      });
+    });
+    return map;
+  }
+  function pageOn(st, id, date) { // strona na koniec dnia (ostatni punkt ≤ date)
+    var b = bookById(st, id), pg = b ? (num(b.startPage) || 0) : 0;
+    bookChecks(st, id).forEach(function (r) { if (r.date <= date) pg = num(r.page); });
+    return pg;
+  }
+  function setPage(st, id, date, page) {
+    var b = bookById(st, id); if (!b) return false;
+    var i = st.reading.findIndex(function (r) { return r.bookId === id && r.date === date; });
+    if (i >= 0) st.reading[i].page = page; else st.reading.push({ date: date, bookId: id, page: page });
+    if (!b.started || date < b.started) b.started = date;
+    if (num(b.pages) > 0 && page >= num(b.pages)) { b.status = 'done'; if (!b.finished || date > b.finished) b.finished = date; }
+    else if (b.status === 'done' && num(b.pages) > 0 && page < num(b.pages)) { b.status = 'reading'; b.finished = null; }
+    else if (b.status === 'queued') b.status = 'reading';
+    return true;
+  }
+  function library(st, today) {
+    today = today || todayStr();
+    var mon = mondayOf(today), by = readPagesByDay(st);
+    return st.books.map(function (b) {
+      var pg = pageOn(st, b.id, today), tot = num(b.pages) || 0, week = 0;
+      var prev = num(b.startPage) || 0, wk = 0;
+      bookChecks(st, b.id).forEach(function (r) { var p = num(r.page), d = p - prev; if (d > 0 && r.date >= mon && r.date <= addDays(mon, 6)) wk += d; prev = p; });
+      return Object.assign({}, b, { page: pg, total: tot, pct: tot ? Math.min(100, Math.round(100 * pg / tot)) : null, left: tot ? Math.max(0, tot - pg) : null, weekPages: wk });
+    });
+  }
+
   /* ---------- tydzień ---------- */
-  function dayRow(st, ds, today) {
+  function dayRow(st, ds, today, rpd) {
     var g = st.goals, dd = st.days[ds] || {};
+    rpd = rpd || readPagesByDay(st);
     var gyms = 0, gymMin = 0, km = 0, other = 0;
     st.workouts.forEach(function (w) {
       if (w.date !== ds) return;
@@ -106,7 +157,7 @@
       date: ds, today: ds === today, future: ds > today,
       gym: gyms, gymMin: gymMin, km: r1(km), other: other,
       kcal: kc > 0 ? Math.round(kc) : null, kcalState: ks,
-      protein: num(dd.protein), pages: num(dd.pages) || 0,
+      protein: num(dd.protein), pages: (rpd[ds] || 0) + (num(dd.pages) || 0), pagesLog: rpd[ds] || 0,
       steps: num(dd.steps), sleepH: num(dd.sleepH), rhr: num(dd.rhr), hrv: num(dd.hrv)
     };
   }
@@ -126,7 +177,8 @@
     var phase = sun < today ? 'past' : (mon > today ? 'future' : 'current');
     var elapsed = phase === 'past' ? 7 : (phase === 'future' ? 0 : diffDays(today, mon));
     var left = 7 - elapsed;
-    for (i = 0; i < 7; i++) days.push(dayRow(st, addDays(mon, i), today));
+    var rpd = readPagesByDay(st);
+    for (i = 0; i < 7; i++) days.push(dayRow(st, addDays(mon, i), today, rpd));
     var gymN = sum(days.map(function (d) { return d.gym; }));
     var runKm = r1(sum(days.map(function (d) { return d.km; })));
     var pages = sum(days.map(function (d) { return d.pages; }));
@@ -166,6 +218,7 @@
     var ds = [];
     st.workouts.forEach(function (w) { ds.push(w.date); });
     Object.keys(st.days).forEach(function (d) { var x = st.days[d] || {}; if (x.kcal || x.pages) ds.push(d); });
+    st.reading.forEach(function (r) { ds.push(r.date); });
     ds.sort();
     return ds[0] || null;
   }
@@ -173,6 +226,7 @@
     var ds = [];
     st.workouts.forEach(function (w) { ds.push(w.date); });
     Object.keys(st.days).forEach(function (d) { var x = st.days[d]; if (x && (x.kcal || x.pages)) ds.push(d); });
+    st.reading.forEach(function (r) { ds.push(r.date); });
     ds.sort();
     return ds.length ? ds[ds.length - 1] : null;
   }
@@ -185,6 +239,8 @@
       if (num(x.kcal) > 0 && (!last.kcal || d > last.kcal)) last.kcal = d;
       if (num(x.pages) > 0 && (!last.read || d > last.read)) last.read = d;
     });
+    var rpd = readPagesByDay(st);
+    Object.keys(rpd).forEach(function (d) { if (!last.read || d > last.read) last.read = d; });
     bodyAll(st).forEach(function (b) { if (b.weight != null && (!last.body || b.date > last.body)) last.body = b.date; });
     var out = {};
     Object.keys(last).forEach(function (k) { out[k] = { date: last[k], ago: last[k] ? Math.max(0, diffDays(today, last[k])) : null }; });
@@ -255,7 +311,29 @@
       seasonClosed: seasonPast.filter(function (w) { return w.closed; }).length,
       seasonDone: seasonPast.length,
       curSeasonWeek: cur.warm ? null : cur.idx,
-      months: monthList, fresh: freshness(st, today), todo: todoList(st, cur)
+      months: monthList, fresh: freshness(st, today), todo: todoList(st, cur), close: closure(st, cur)
+    };
+  }
+
+
+  /* ---------- ile brakuje do zamknięcia tygodnia ---------- */
+  // Tydzień jest zamknięty, gdy średnia z 4 celów (kalorie max 100%) po zaokrągleniu ≥ 100%.
+  // Brak M wyrażamy w „pełnych celach" i przeliczamy na samą jedną aktywność: km, strony lub treningi.
+  function closure(st, w) {
+    var g = st.goals;
+    if (w.phase === 'future' || w.off) return null;
+    var ratios = GOALS.map(function (k) { var o = w[k], r = o.target > 0 ? o.done / o.target : 1; return k === 'kcal' ? Math.min(1, r) : r; });
+    var M = Math.max(0, 4 * 0.995 - sum(ratios));
+    var kcalRoom = w.kcal.pending > 0 ? Math.max(0, Math.min(w.kcal.pending, w.kcal.target - w.kcal.done)) / Math.max(1, w.kcal.target) : 0;
+    var closed = M <= 1e-9;
+    return {
+      closed: closed, missing: M, pct: Math.round(M / 4 * 100),
+      km: closed ? 0 : r1(M * g.runKmPerWeek),
+      pages: closed ? 0 : Math.ceil(M * g.pagesPerWeek - 1e-9),
+      gym: closed ? 0 : Math.ceil(M * g.gymPerWeek - 1e-9),
+      kcalDays: Math.round(kcalRoom * w.kcal.target),
+      perDayPages: closed || w.left <= 0 ? 0 : Math.ceil(M * g.pagesPerWeek / w.left),
+      left: w.left
     };
   }
 
@@ -484,6 +562,18 @@
       if (i >= 0) st.body[i] = Object.assign(st.body[i], b); else st.body.push(Object.assign({}, b));
       rep.body++;
     });
+    (patch.books || []).forEach(function (b) {
+      if (!b || !b.id || !b.title) return;
+      var i = st.books.findIndex(function (x) { return x.id === b.id; });
+      if (i >= 0) Object.assign(st.books[i], b); else st.books.push(Object.assign({ status: 'reading' }, b));
+      rep.books = (rep.books || 0) + 1;
+    });
+    (patch.reading || []).forEach(function (r) {
+      if (!r || !r.date || !r.bookId || num(r.page) == null) return;
+      var i = st.reading.findIndex(function (x) { return x.bookId === r.bookId && x.date === r.date; });
+      if (i >= 0) st.reading[i].page = num(r.page); else st.reading.push({ date: r.date, bookId: r.bookId, page: num(r.page) });
+      rep.reading = (rep.reading || 0) + 1;
+    });
     if (patch.goals) Object.assign(st.goals, patch.goals);
     if (patch.offWeeks) Object.assign(st.offWeeks, patch.offWeeks);
     if (patch.season) { Object.assign(st.season, patch.season); st.season.start = mondayOf(st.season.start); }
@@ -493,6 +583,7 @@
   var API = {
     KEY: KEY, LEGACY_KEY: LEGACY_KEY, BODY_KEY: BODY_KEY, GOALS: GOALS,
     defaults: defaults, normalize: normalize, load: load, save: save, merge: merge,
+    library: library, setPage: setPage, pageOn: pageOn, bookById: bookById, bookChecks: bookChecks, closure: closure,
     today: todayStr, addDays: addDays, diffDays: diffDays, mondayOf: mondayOf, monthOfWeek: monthOfWeek,
     weekData: weekData, roadWeeks: roadWeeks, summary: summary, freshness: freshness,
     lastDataDate: lastDataDate, legacyStats: legacyStats, bodySeries: bodySeries, bodyAll: bodyAll, weeklyBody: weeklyBody, health: health, composition: composition, avgField: avgField,

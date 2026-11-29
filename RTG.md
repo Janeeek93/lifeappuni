@@ -18,8 +18,18 @@ Sezon: 52 tygodnie od `season.start` (pn 2027-01-04); wcześniejsze tygodnie to 
 { "rtg": {
   "workouts": [{ "id?", "date":"YYYY-MM-DD", "kind":"gym|run|other", "start":"HH:MM", "min":46, "km":5.2, "avgHr":120, "maxHr":150, "kcal":300, "src":"Apple Watch" }],
   "days":     { "YYYY-MM-DD": { "kcal":2250, "protein":150, "carbs":..., "fat":..., "pages":30, "steps":9000, "sleepH":7.1, "rhr":55, "hrv":60 } },
+  "books":    [{ "id":"sapkowski-ostatnie-zyczenie", "title":"Ostatnie życzenie", "author":"Andrzej Sapkowski", "pages":330, "status":"reading|done|queued", "started":"YYYY-MM-DD", "startPage":0 }],
+  "reading":  [{ "date":"YYYY-MM-DD", "bookId":"sapkowski-ostatnie-zyczenie", "page":84 }],
   "body":     [{ "date":"YYYY-MM-DD", "weight":71.2, "bf":18.5, "lean":58, "waist":80 }],
   "goals?":{}, "offWeeks?":{ "YYYY-MM-DD(pn)":"urlop" }, "season?":{} } }
 ```
 Wczytanie (Ustawienia → „Wczytaj paczkę danych”, albo klucz `rtg` w pełnym backupie) scala dane:
 treningi po `id`, dni i pomiary po dacie; niczego nie kasuje. Ponowne wczytanie tej samej paczki jest bezpieczne.
+
+## Czytanie (biblioteczka)
+Zakładka „Biblioteczka": książki (`books`) i punkty kontrolne „jestem na stronie X" (`reading`).
+Strony dnia = strona na koniec dnia − strona z poprzedniego punktu tej książki (przed pierwszym punktem: `startPage`, domyślnie 0;
+przerwa między punktami trafia do dnia kolejnego punktu). `days[date].pages` zostaje jako dodatkowe strony spoza biblioteczki
+(sumuje się z liczonymi). Książka przechodzi na „przeczytane", gdy strona ≥ liczba stron wydania.
+Panel „Do zamknięcia tygodnia" (`RTG.closure`): brak do 100% (4 cele po ¼, kalorie max 100%) przeliczony na samą jedną aktywność —
+km, strony albo treningi — plus info, czy kalorie jeszcze mogą dodać punkty.
