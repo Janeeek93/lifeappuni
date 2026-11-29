@@ -11,6 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%230f172a' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='32' cy='23' r='10'/%3E%3Cpath d='M14 51c0-9.94 8.06-18 18-18s18 8.06 18 18'/%3E%3C/svg%3E">
   
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="dash.css">
   <style>
     /* === Value colours (used by JS-injected KPI content) === */
     .value-ok  { color: var(--green); }
@@ -183,66 +184,54 @@
       </header>
 
       <!-- Page canvas -->
-      <main class="page-content" style="padding: 24px 32px 48px;">
+      <main class="page-content">
+        <div class="dc">
 
-        <!-- Bento grid -->
-        <div class="bento-grid">
-
-          <!-- ① Budget KPI — wide hero card (7/12) -->
-          <div class="bento-card bento-card--budget bento-span-7" style="animation-delay:.04s; min-height:230px;">
-            <a href="budget.html" id="kpi-budget" class="kpi-tile-large"></a>
+          <!-- KPI -->
+          <div class="dc-grid">
+            <a href="budget.html" class="dc-card kt dc-s3" id="kt-buffer" style="animation-delay:.02s"><div class="l"><span class="material-symbols-outlined">account_balance_wallet</span>Zapas budżetu dziś</div><div class="v muted">—</div></a>
+            <a href="budget.html" class="dc-card kt dc-s3" id="kt-savings" style="animation-delay:.05s"><div class="l"><span class="material-symbols-outlined">savings</span>Oszczędności miesiąca</div><div class="v muted">—</div></a>
+            <a href="budget.html" class="dc-card kt dc-s3" id="kt-inv" style="animation-delay:.08s"><div class="l"><span class="material-symbols-outlined">show_chart</span>Inwestycje</div><div class="v muted">—</div></a>
+            <a href="cards.html" class="dc-card kt dc-s3" id="kt-cards" style="animation-delay:.11s"><div class="l"><span class="material-symbols-outlined">style</span>Karty — zysk 30 dni</div><div class="v muted">—</div></a>
           </div>
 
-          <!-- ② Investments card (5/12) -->
-          <div class="bento-card bento-span-5 inv-card" style="animation-delay:.08s; min-height:230px;" id="kpi-investments-card">
-            <div id="kpi-investments">
-              <!-- filled by renderInvestmentKPI() -->
-              <div class="kpi-header"><h4>Inwestycje</h4></div>
-              <div class="kpi-main-value muted">—</div>
-            </div>
+          <!-- Dziś + RTG -->
+          <div class="dc-grid">
+            <section class="dc-card dc-s5" style="animation-delay:.14s">
+              <div class="dc-h"><h3>Do zrobienia</h3><span class="sub" id="dt-sub"></span></div>
+              <div class="dc-b" id="dash-todo"></div>
+            </section>
+            <section class="dc-card dc-s7" style="animation-delay:.17s">
+              <div class="dc-h"><h3>Road to Glory — ten tydzień</h3><a href="trainings.html" class="dc-link">Szczegóły <span class="material-symbols-outlined">arrow_forward</span></a></div>
+              <div class="dc-b" id="training-goals-visual"></div>
+            </section>
           </div>
 
-          <!-- ③ Training Goals — 7/12 -->
-          <div class="bento-card bento-span-7 training-card" style="animation-delay:.12s;">
-            <div class="training-card-header">
-              <span class="bento-section-title">Road to Glory — ten tydzień</span>
-              <a href="trainings.html" class="btn ghost" style="font-size:12px;padding:6px 12px;">
-                Szczegóły
-                <span class="material-symbols-outlined" style="font-size:15px;">arrow_forward</span>
-              </a>
-            </div>
-            <div id="training-goals-visual" class="training-goals-grid">
-              <!-- filled by renderTrainingGoals() -->
-            </div>
+          <!-- Budżet + inwestycje -->
+          <div class="dc-grid">
+            <section class="dc-card dc-s7" style="animation-delay:.2s" id="kpi-budget"></section>
+            <section class="dc-card dc-s5" style="animation-delay:.23s" id="kpi-investments-card"><div id="kpi-investments"></div></section>
           </div>
 
-          <!-- ③b Loan Card — 5/12 -->
-          <div class="bento-card bento-span-5" id="kpi-loan-card" style="animation-delay:.14s;">
-            <!-- filled by renderLoanCard() -->
+          <!-- Karty + kredyt -->
+          <div class="dc-grid">
+            <section class="dc-card dc-s7" style="animation-delay:.26s" id="kpi-cards"></section>
+            <section class="dc-card dc-s5" style="animation-delay:.29s" id="kpi-loan-card"></section>
           </div>
 
-          <!-- ④ Small tiles — tasks(1/3) | house(1/3) | fuel+inventory stack(1/3) -->
-          <div class="bento-span-12 small-tiles-row" style="animation-delay:.16s;">
-            <a href="tasks.html" class="small-tile small-tile--team" id="kpi-tasks">
-              <!-- filled by JS -->
-            </a>
-            <a href="house.html" class="small-tile" id="kpi-house">
-              <!-- filled by JS -->
-            </a>
-            <div class="small-tiles-stack">
-              <a href="fuel.html" class="small-tile small-tile--compact" id="kpi-fuel">
-                <!-- filled by JS -->
-              </a>
-              <a href="inventory.html" class="small-tile small-tile--compact" id="kpi-inventory">
-                <!-- filled by JS -->
-              </a>
+          <!-- Zadania + małe kafle -->
+          <div class="dc-grid">
+            <a href="tasks.html" class="dc-card dc-s6" style="animation-delay:.32s;text-decoration:none;color:inherit" id="kpi-tasks"></a>
+            <div class="dc-s6 dc-sub">
+              <a href="house.html" class="dc-card mt" id="kpi-house" style="animation-delay:.35s"></a>
+              <a href="fuel.html" class="dc-card mt" id="kpi-fuel" style="animation-delay:.38s"></a>
+              <a href="inventory.html" class="dc-card mt" id="kpi-inventory" style="animation-delay:.41s"></a>
             </div>
           </div>
 
           <!-- hidden compat loan tile -->
           <a style="display:none" href="loan.html" id="kpi-loan"></a>
-
-        </div><!-- /bento-grid -->
+        </div>
 
         <!-- Hidden elements for JS compatibility -->
         <div style="display:none" id="upcoming-tasks-list"></div>
@@ -625,6 +614,12 @@ function renderWeatherWidget() {
     });
 }
 
+/* === DASH: wspólne drobiazgi nowego pulpitu === */
+const DASH = { overdue: 0, today: 0, loanNext: null, cards: null, buffer: null, backupDays: null };
+const tone = c => String(c||'').replace('value-ok','pos').replace('value-bad','neg').replace('value-warn','warn');
+const ico = n => `<span class="material-symbols-outlined">${n}</span>`;
+const plN = (n,a,b,c) => { const m10=n%10, m100=n%100; if(n===1) return a; if(m10>=2&&m10<=4&&(m100<12||m100>14)) return b; return c; };
+
 /* === KPIs === */
 function renderKPIs(){
     const kpiElements = {
@@ -816,68 +811,36 @@ function renderKPIData(){
               ? `nadwyżka ${fmt(investmentOverage,'')}`
               : `pozostało ${fmt(investmentReserved,'')}`)
           : 'brak planu';
-        invLine = `
-              <div class="budget-saving-row">
-                <span class="budget-saving-label">Inwestycje (plan)</span>
-                <span class="budget-saving-val ${invValClass}">${fmt(investmentActual,'')} / ${fmt(investmentPlanned,'')}<span class="tiny muted" style="margin-left:6px;">${invHint}</span></span>
-              </div>`;
+        invLine = `<div class="dc-row"><span class="k">Inwestycje (plan)</span><span class="v ${invValClass}">${fmt(investmentActual,'')} / ${fmt(investmentPlanned,'')}<small>${invHint}</small></span></div>`;
       }
 
       const bufferSign = buffer >= 0 ? '+' : '';
       kpiElements.budget.innerHTML = `
-        <div class="budget-hero-top">
-          <div class="budget-today-col">
-            <p class="budget-col-label">Zapas budżetu dziś</p>
-            <div class="kpi-main-value ${bufferClass}">${bufferSign}${fmt(buffer, '')}<span class="budget-unit">PLN</span></div>
-            <div class="budget-daily-info">dzienny limit: ${fmt(dailyBudget)} · wydano: ${fmt(spentUntilToday)}</div>
-            <div class="budget-mini-stats">
-              <span>${fmt(incSum)} <span class="budget-mini-label">dochód</span></span>
-              <span>${fmt(fixSum)} <span class="budget-mini-label">stałe</span></span>
-              <span>${fmt(investmentEffective)} <span class="budget-mini-label">inwestycje</span></span>
-              <span>${fmt(totalSpentMonth)} <span class="budget-mini-label">wydano</span></span>
-            </div>
+        <div class="dc-h"><h3>Budżet miesiąca</h3><a class="dc-link" href="budget.html">Szczegóły ${ico('arrow_forward')}</a></div>
+        <div class="dc-b">
+          <div class="bd-top"><b>${fmt(totalSpentMonth)}</b><span>wydano z ${fmt(incSum)} · ${Math.round(spentPct)}%</span></div>
+          <div class="dc-bar"><i style="width:${Math.min(spentPct,100)}%;background:${spentPct>90?'var(--dc-neg)':spentPct>70?'var(--dc-kcal)':'var(--dc-acc)'};"></i><span class="tick" style="left:${(currentDay/daysInMonth*100).toFixed(1)}%" title="dziś: ${currentDay}. dzień miesiąca"></span></div>
+          <div class="bd-stats">
+            <div><div class="k">Dochód</div><div class="v">${fmt(incSum)}</div></div>
+            <div><div class="k">Stałe</div><div class="v">${fmt(fixSum)}</div></div>
+            <div><div class="k">Inwestycje</div><div class="v">${fmt(investmentEffective)}</div></div>
           </div>
-          <div class="budget-savings-col">
-            <p class="budget-col-label">Oszczędności tego miesiąca</p>
-            <div class="kpi-main-value ${forecastClass}">${forecastSign}${fmt(totalForecast, '')}<span class="budget-unit">PLN</span></div>
-            <div class="budget-savings-breakdown">
-              <div class="budget-saving-row">
-                <span class="budget-saving-label">Prognoza zmiennych</span>
-                <span class="budget-saving-val ${projectedSavings>=0?'value-ok':'value-bad'}">${projSign}${fmt(projectedSavings,'')}</span>
-              </div>${invLine}
-              <div class="budget-saving-row">
-                <span class="budget-saving-label">${sharedLabel}</span>
-                <span class="budget-saving-val">${sharedSaved > 0 ? fmt(sharedSaved,'') : '—'}</span>
-              </div>
-              ${otherSaved > 0 ? `<div class="budget-saving-row">
-                <span class="budget-saving-label">Pozostałe oszczędności</span>
-                <span class="budget-saving-val">${fmt(otherSaved,'')}</span>
-              </div>` : ''}
-            </div>
-          </div>
-        </div>
-        <div class="kpi-progress-container">
-          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-            <span class="tiny muted">Budżet miesięczny</span>
-            <span class="tiny muted">${Math.round(spentPct)}% wydano</span>
-          </div>
-          <div class="progress"><i style="width:${Math.min(spentPct,100)}%;background:${spentPct>90?'var(--red)':spentPct>70?'var(--orange)':'var(--accent)'};"></i></div>
-          <div style="display:flex;justify-content:space-between;margin-top:4px;">
-            <span class="tiny muted">0 PLN</span>
-            <span class="tiny muted">Dochód: ${fmt(incSum)}</span>
+          <div class="dc-rows">
+            <div class="dc-row"><span class="k">Prognoza zmiennych</span><span class="v ${projectedSavings>=0?'value-ok':'value-bad'}">${projSign}${fmt(projectedSavings,'')}</span></div>
+            ${invLine}
+            <div class="dc-row"><span class="k">${sharedLabel}</span><span class="v">${sharedSaved > 0 ? fmt(sharedSaved,'') : '—'}</span></div>
+            ${otherSaved > 0 ? `<div class="dc-row"><span class="k">Pozostałe oszczędności</span><span class="v">${fmt(otherSaved,'')}</span></div>` : ''}
           </div>
         </div>`;
+      DASH.buffer = buffer;
+      const kb = document.getElementById('kt-buffer'), ks = document.getElementById('kt-savings');
+      if(kb) kb.innerHTML = `<div class="l">${ico('account_balance_wallet')}Zapas budżetu dziś</div><div class="v ${tone(bufferClass)}">${bufferSign}${fmt(buffer,'')}<small>PLN</small></div><div class="n">dzienny limit <b>${fmt(dailyBudget)}</b> · wydano ${fmt(spentUntilToday)}</div>`;
+      if(ks) ks.innerHTML = `<div class="l">${ico('savings')}Oszczędności miesiąca</div><div class="v ${tone(forecastClass)}">${forecastSign}${fmt(totalForecast,'')}<small>PLN</small></div><div class="n">prognoza zmiennych <b class="${projectedSavings>=0?'pos':'neg'}">${projSign}${fmt(projectedSavings,'')}</b>${investmentPlanned>0?` · inwestycje ${fmt(investmentActual,'')} / ${fmt(investmentPlanned,'')}`:''}</div>`;
     } else {
-      kpiElements.budget.innerHTML = `
-        <p class="kpi-header"><h4>Zapas budżetu dziś</h4></p>
-        <div class="kpi-main-value muted">—</div>
-        <div class="kpi-details">${renderDetailLines(['Brak danych na ten miesiąc.'])}</div>`;
+      kpiElements.budget.innerHTML = `<div class="dc-h"><h3>Budżet miesiąca</h3></div><div class="dc-b"><div class="dc-empty">Brak danych na ten miesiąc.</div></div>`;
     }
   } else {
-    kpiElements.budget.innerHTML = `
-      <p class="kpi-header"><h4>Zapas budżetu dziś</h4></p>
-      <div class="kpi-main-value muted">—</div>
-      <div class="kpi-details">${renderDetailLines(['Brak danych.'])}</div>`;
+    kpiElements.budget.innerHTML = `<div class="dc-h"><h3>Budżet miesiąca</h3></div><div class="dc-b"><div class="dc-empty">Brak danych.</div></div>`;
   }
 
   // --- Fuel KPI ---
@@ -968,29 +931,19 @@ function renderKPIData(){
     const overdueHtml = overdueTotal > 0 ? `<span class="st-badge-red">${overdueTotal} zaległych</span>` : '';
     const AVATAR_COLORS = ['#0057c0','#7c3aed','#0891b2','#ea580c','#db2777','#16a34a','#d97706'];
     const getInitials = name => { const p = name.trim().split(/\s+/); return p.length >= 2 ? (p[0][0]+p[1][0]).toUpperCase() : name.substring(0,2).toUpperCase(); };
-    const memberColumnsHtml = [
-      (() => { const od = overdue; return `<div class="tm-member"><div class="tm-avatar" style="background:${AVATAR_COLORS[0]}">JA</div><div class="tm-member-today">${forToday}</div>${od>0?`<div class="tm-member-overdue">${od}</div>`:`<div class="tm-member-ok">✓</div>`}<div class="tm-member-name">Ja</div></div>`; })(),
-      ...teamToday.map((item,i)=>{ const od=(teamOverdue.find(o=>o.id===item.id)||{count:0}).count; const color=AVATAR_COLORS[(i+1)%AVATAR_COLORS.length]; return `<div class="tm-member"><div class="tm-avatar" style="background:${color}">${getInitials(item.name)}</div><div class="tm-member-today">${item.count}</div>${od>0?`<div class="tm-member-overdue">${od}</div>`:`<div class="tm-member-ok">✓</div>`}<div class="tm-member-name">${item.name}</div></div>`; })
-    ].join('');
+    const memberColumnsHtml = [{ nm:'Ja', ini:'JA', today:forToday, od:overdue }]
+      .concat(teamToday.map(item => ({ nm:item.name, ini:getInitials(item.name), today:item.count, od:(teamOverdue.find(o=>o.id===item.id)||{count:0}).count })))
+      .map((m,i) => `<div class="m"><div class="av" style="background:${AVATAR_COLORS[i%AVATAR_COLORS.length]}">${m.ini}</div><div class="td">${m.today}</div>${m.od>0?`<div class="od">${m.od} zaległe</div>`:`<div class="ok">✓</div>`}<div class="nm">${m.nm}</div></div>`).join('');
+    DASH.overdue = overdueTotal; DASH.today = totalTodayAll;
     kpiElements.tasks.innerHTML = `
-      <div class="tm-header">
-        <span class="tm-emoji">📋</span>
-        <span class="tm-title">Zadania zespołu</span>
-        ${overdueHtml}
-      </div>
-      <div class="tm-total-row">
-        <span class="tm-total-value ${activeClass}">${totalTodayAll}</span>
-        <span class="tm-total-label">na dziś łącznie</span>
-      </div>
-      <div class="tm-members-grid">${memberColumnsHtml}</div>
-      <div class="tm-footer">
-        <span class="material-symbols-outlined" style="font-size:13px;vertical-align:-3px;color:var(--muted);">task_alt</span>
-        ${done}/${planned} zadań tygodniowych ukończonych
+      <div class="dc-h"><h3>Zadania zespołu</h3>${overdueHtml || '<span class="chip pos">bez zaległości</span>'}</div>
+      <div class="dc-b">
+        <div class="tk2-top"><span class="big ${tone(activeClass)}">${totalTodayAll}</span><span>na dziś łącznie · ${activeCount} aktywnych</span></div>
+        <div class="tk2-m">${memberColumnsHtml}</div>
+        <div class="tk2-foot">${ico('task_alt')}${done}/${planned} zadań tygodniowych ukończonych</div>
       </div>`;
   } else {
-    kpiElements.tasks.innerHTML = `
-      <div class="tm-header"><span class="tm-emoji">📋</span><span class="tm-title">Zadania zespołu</span></div>
-      <div class="tm-total-row"><span class="tm-total-value muted">—</span><span class="tm-total-label">brak danych</span></div>`;
+    kpiElements.tasks.innerHTML = `<div class="dc-h"><h3>Zadania zespołu</h3></div><div class="dc-b"><div class="dc-empty">Brak danych.</div></div>`;
   }
 
   // --- Progress KPI ---
@@ -1274,13 +1227,7 @@ function renderInvestmentKPI(){
   if(!el) return;
   const s = getInvestmentStats();
   if(!s){
-    el.innerHTML = `
-      <div class="inv-header">
-        <h4 class="bento-section-title" style="margin:0;">Inwestycje</h4>
-        <a href="budget.html" class="inv-link">Szczegóły →</a>
-      </div>
-      <p class="kpi-main-value muted" style="margin:16px 0 0;">—</p>
-      <p class="tiny muted" style="margin-top:6px;">Brak danych. Otwórz moduł inwestycji.</p>`;
+    el.innerHTML = `<div class="dc-h"><h3>Inwestycje</h3><a class="dc-link" href="budget.html">Szczegóły ${ico('arrow_forward')}</a></div><div class="dc-b"><div class="dc-empty">Brak danych. Otwórz moduł inwestycji.</div></div>`;
     return;
   }
 
@@ -1335,33 +1282,24 @@ function renderInvestmentKPI(){
     </div>`;
   }).join('');
 
+  const stack = groupEntries.map(([g,v],i)=>`<i title="${g}" style="width:${totalMv>0?(v.mv/totalMv*100).toFixed(2):0}%;background:${GROUP_COLORS[i%GROUP_COLORS.length]}"></i>`).join('');
+  const grows = groupEntries.map(([group,g],i)=>{
+    const pnl = g.mv - g.cb, share = totalMv>0 ? g.mv/totalMv*100 : 0;
+    return `<span class="nm"><i style="background:${GROUP_COLORS[i%GROUP_COLORS.length]}"></i>${group}</span><span class="sh">${share.toFixed(1)}%</span><span class="pl ${pnl>=0?'pos':'neg'}">${pnl>=0?'+':''}${fmt(pnl)}</span>`;
+  }).join('');
+  const foot = s.monthlyGoal > 0 ? `<div class="inv2-foot"><div class="top"><span>Wpłaty w tym miesiącu${goalSourceLabel?` · ${goalSourceLabel}`:''}</span><span><b>${fmt(s.monthlyContrib)}</b> / ${fmt(s.monthlyGoal)}</span></div><div class="dc-bar thin"><i style="width:${contribPct}%;background:${contribPct>=100?'var(--dc-pos)':'var(--dc-acc)'}"></i></div></div>` : (s.monthlyContrib>0 ? `<div class="inv2-foot"><div class="top"><span>Wpłaty w tym miesiącu</span><span><b>${fmt(s.monthlyContrib)}</b></span></div></div>` : '');
   el.innerHTML = `
-    <div class="inv-header">
-      <h4 class="bento-section-title" style="margin:0;">Inwestycje</h4>
-      <a href="budget.html" class="inv-link">Szczegóły →</a>
-    </div>
-    <div class="inv-body">
-      <div class="inv-body-left">
-        <div class="inv-portfolio-value">${fmt(s.portfolioValue||0)}</div>
-        ${s.availableCapital > 0 ? `<div class="inv-available">dostępne <strong>${fmt(s.availableCapital)}</strong></div>` : ''}
-        <div class="inv-stats-row">
-          <div class="inv-stat">
-            <span class="inv-stat-label">P&L</span>
-            <span class="inv-stat-value ${pnlClass}">${pnlSign}${fmt(s.totalPnl||0)}</span>
-          </div>
-          <div class="inv-stat">
-            <span class="inv-stat-label">ROI</span>
-            <span class="inv-stat-value ${pnlClass}">${roiSign}${(s.roi||0).toFixed(1)}%</span>
-          </div>
-          ${s.costBasis ? `<div class="inv-stat">
-            <span class="inv-stat-label">Zainwestowano</span>
-            <span class="inv-stat-value">${fmt(s.costBasis)}</span>
-          </div>` : ''}
-        </div>
+    <div class="dc-h"><h3>Inwestycje</h3><a class="dc-link" href="budget.html">Szczegóły ${ico('arrow_forward')}</a></div>
+    <div class="dc-b">
+      <div class="inv2-top">
+        <div><div class="big">${fmt(s.portfolioValue||0,'')}<small>PLN</small></div>${s.availableCapital>0?`<div class="n" style="font-size:12px;color:var(--dc-mut);margin-top:3px">dostępne <b style="color:var(--dc-ink2)">${fmt(s.availableCapital)}</b></div>`:''}</div>
+        <div style="text-align:right"><span class="chip ${(s.totalPnl||0)>=0?'pos':'neg'}">${pnlSign}${fmt(s.totalPnl||0)} · ${roiSign}${(s.roi||0).toFixed(1)}%</span>${s.costBasis?`<div style="font-size:12px;color:var(--dc-mut);margin-top:4px">zainwestowano ${fmt(s.costBasis)}</div>`:''}</div>
       </div>
-      ${groupRows ? `<div class="inv-group-table">${groupRows}</div>` : ''}
-    </div>
-    ${goalSection}`;
+      ${groupEntries.length?`<div class="inv2-stack">${stack}</div><div class="inv2-g">${grows}</div>`:''}
+      ${foot}
+    </div>`;
+  const kt = document.getElementById('kt-inv');
+  if(kt) kt.innerHTML = `<div class="l">${ico('show_chart')}Inwestycje</div><div class="v">${fmt(s.portfolioValue||0,'')}<small>PLN</small></div><div class="n"><span class="chip ${(s.totalPnl||0)>=0?'pos':'neg'}">${pnlSign}${fmt(s.totalPnl||0)} · ${roiSign}${(s.roi||0).toFixed(1)}%</span></div>`;
 }
 
 /* === LOAN CARD === */
@@ -1373,6 +1311,8 @@ function renderLoanCard(){
   const lState = safeParse(loanRaw, null);
 
   if(!lState?.loanDetails){
+    el.innerHTML = `<div class="dc-h"><h3>Kredyt</h3><a class="dc-link" href="loan.html">Szczegóły ${ico('arrow_forward')}</a></div><div class="dc-b"><div class="dc-empty">Brak danych kredytu.</div></div>`;
+    return;
     el.innerHTML = `
       <div class="loan-card-header">
         <span class="bento-section-title">Kredyt</span>
@@ -1412,53 +1352,22 @@ function renderLoanCard(){
 
   const totalPaid = totalCapitalPaid + totalInterestPaid;
 
+  const R2 = 42, C2 = 2*Math.PI*R2, off2 = C2*(1-Math.min(100,progress)/100);
+  DASH.loanNext = nextTotal > 0 ? { total: nextTotal, key: nextMonthKey } : null;
   el.innerHTML = `
-    <div class="loan-card-header">
-      <span class="bento-section-title">Kredyt</span>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-size:11px;font-weight:600;color:#5f2bf2;background:#f3f0ff;padding:3px 8px;border-radius:999px;">${payments.length} rat</span>
-        <a href="loan.html" class="btn ghost" style="font-size:12px;padding:6px 12px;">Szczegóły <span class="material-symbols-outlined" style="font-size:15px;vertical-align:-3px;">arrow_forward</span></a>
-      </div>
-    </div>
-    <div class="loan-card-body">
-      <div class="loan-arc-wrap">
-        <svg viewBox="0 0 100 100" class="loan-arc-svg">
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${sw}"/>
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#5f2bf2" stroke-width="${sw}"
-            stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"
-            stroke-linecap="round" transform="rotate(-90 50 50)"/>
-        </svg>
-        <div class="loan-arc-label">
-          <span class="loan-arc-pct">${progress.toFixed(1)}%</span>
-          <span class="loan-arc-sub">spłacono</span>
+    <div class="dc-h"><h3>Kredyt</h3><div style="display:flex;align-items:center;gap:6px"><span class="chip" style="background:#f3f0ff;color:var(--dc-loan)">${payments.length} rat</span><a class="dc-link" href="loan.html">Szczegóły ${ico('arrow_forward')}</a></div></div>
+    <div class="dc-b">
+      <div class="ln2">
+        <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${R2}" fill="none" stroke="#eef0f4" stroke-width="9"/><circle cx="50" cy="50" r="${R2}" fill="none" stroke="#5f2bf2" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C2.toFixed(2)}" stroke-dashoffset="${off2.toFixed(2)}"/></svg><div class="c"><b>${progress.toFixed(1)}%</b><span>spłacono</span></div></div>
+        <div class="dc-rows" style="margin:0">
+          <div class="dc-row"><span class="k">Kapitał spłacony</span><span class="v">${fmt(totalCapitalPaid)}</span></div>
+          <div class="dc-row"><span class="k">Odsetki łącznie</span><span class="v warn">${fmt(totalInterestPaid)}</span></div>
+          <div class="dc-row"><span class="k">Pozostało kapitału</span><span class="v">${fmt(capitalRemaining)}</span></div>
         </div>
       </div>
-      <div class="loan-stats">
-        <div class="loan-stat-row">
-          <span class="loan-stat-label">Kapitał spłacony</span>
-          <span class="loan-stat-value">${fmt(totalCapitalPaid)}</span>
-        </div>
-        <div class="loan-stat-row">
-          <span class="loan-stat-label">Odsetki łącznie</span>
-          <span class="loan-stat-value" style="color:var(--orange)">${fmt(totalInterestPaid)}</span>
-        </div>
-        <div class="loan-stat-row" style="border-top:1px solid var(--line);padding-top:6px;margin-top:2px;">
-          <span class="loan-stat-label" style="font-weight:600;color:var(--ink);">Total wpłat</span>
-          <span class="loan-stat-value" style="font-weight:700;">${fmt(totalPaid)}</span>
-        </div>
-        <div class="loan-stat-row">
-          <span class="loan-stat-label">Pozostało kapitału</span>
-          <span class="loan-stat-value">${fmt(capitalRemaining)}</span>
-        </div>
-        <div style="margin-top:8px;height:4px;background:var(--line);border-radius:4px;overflow:hidden;">
-          <div style="height:100%;width:${progress.toFixed(1)}%;background:#5f2bf2;border-radius:4px;transition:width .6s;"></div>
-        </div>
-        ${nextTotal > 0 ? `<div class="loan-next-row">
-          <span class="loan-stat-label">Następna rata <span style="color:var(--muted);font-weight:400;">${nextMonthKey.replace('-','/')}</span></span>
-          <span class="loan-stat-value">${fmt(nextTotal)}</span>
-        </div>` : ''}
-      </div>
+      ${nextTotal > 0 ? `<div class="ln2-next"><span>Następna rata · ${nextMonthKey.replace('-','/')}</span><b>${fmt(nextTotal)}</b></div>` : ''}
     </div>`;
+  renderDashTodo();
 }
 
 /* === TRAINING GOALS VISUAL === */
@@ -1468,60 +1377,115 @@ function renderTrainingGoals(){
   if(!window.RTG){ container.innerHTML=''; return; }
   const st = RTG.load();
   const sum = RTG.summary(st);
-  const w = sum.cur;
+  const w = sum.cur, c = sum.close;
   const META = {
-    gym:  { color:'#6d3fd1', icon:'fitness_center', label:'treningi' },
-    run:  { color:'#059669', icon:'directions_run', label:'km' },
-    kcal: { color:'#ea580c', icon:'restaurant',     label:'dni kcal' },
-    read: { color:'#0057c0', icon:'menu_book',      label:'stron' }
+    gym:  { color:'var(--dc-gym)',  icon:'fitness_center', name:'Siłownia', unit:'' },
+    run:  { color:'var(--dc-run)',  icon:'directions_run', name:'Bieganie', unit:' km' },
+    kcal: { color:'var(--dc-kcal)', icon:'restaurant',     name:'Kalorie',  unit:' dni' },
+    read: { color:'var(--dc-read)', icon:'menu_book',      name:'Czytanie', unit:' str.' }
   };
-  const CIRCUM = 201.06, CIRCUM2 = 282.74;
-  const done = w.closed;
-  const totalOffset = (CIRCUM2*(1-Math.min(100,w.score)/100)).toFixed(2);
-  const totalColor = done ? 'var(--green)' : w.score > 60 ? '#0057c0' : 'var(--orange)';
-  const hist = sum.weeks.filter(x=>x.phase==='past' && !x.off).slice(-10);
-  const title = sum.seasonStarted && !w.warm ? 'Tydzień '+w.idx+' / '+st.season.weeks : 'Rozgrzewka';
-  const sub = done ? '✓ Tydzień zamknięty!' : (sum.seasonStarted ? 'Seria: '+sum.streak+' tyg.' : 'Sezon za '+sum.daysToStart+' dni');
-  const total = `
-    <div class="tg-total-item">
-      <div class="tg-gauge-wrap tg-gauge-total">
-        <svg viewBox="0 0 100 100" class="tg-gauge-svg" style="width:100px;height:100px;">
-          <circle fill="none" stroke="var(--line)" stroke-width="9" cx="50" cy="50" r="45"/>
-          <circle fill="none" stroke="${totalColor}" stroke-width="9" cx="50" cy="50" r="45"
-            stroke-dasharray="${CIRCUM2}" stroke-dashoffset="${totalOffset}" stroke-linecap="round" transform="rotate(-90 50 50)"/>
-        </svg>
-        <div class="tg-gauge-center"><span class="tg-pct" style="font-size:16px;${done?'color:var(--green);':''}">${w.score}%</span></div>
-      </div>
-      <div class="tg-total-info">
-        <div class="tg-name" style="font-size:15px;">${title}</div>
-        <div class="tg-progress-label" style="font-size:13px;font-weight:600;${done?'color:var(--green);':'color:var(--muted);'}">${sub}</div>
-        <div class="tg-dots-row" style="margin-top:8px;">
-          ${hist.map(x=>`<span class="${x.closed?'tg-dot done':x.score>=40?'tg-dot partial':'tg-dot empty'}" title="${x.mon}: ${x.score}%"></span>`).join('')}
-        </div>
-      </div>
-    </div>`;
-  const goals = ['gym','run','kcal','read'].map(k=>{
+  const done = w.closed, R0 = 45, C0 = 2*Math.PI*R0;
+  const ringCol = done ? 'var(--dc-pos)' : w.score > 60 ? 'var(--dc-acc)' : 'var(--dc-kcal)';
+  const title = sum.seasonStarted && !w.warm ? 'Tydzień '+w.idx+' z '+st.season.weeks : 'Rozgrzewka';
+  const hist = sum.weeks.filter(x=>x.phase==='past' && !x.off).slice(-12);
+  const rows = ['gym','run','kcal','read'].map(k=>{
     const o = w[k], m = META[k];
     const pct = o.target>0 ? Math.min(100, Math.round(100*o.done/o.target)) : 100;
-    const off = (CIRCUM*(1-pct/100)).toFixed(2);
     const val = k==='run' ? (Math.round(o.done*10)/10) : Math.round(o.done);
-    return `
-      <div class="training-goal-item">
-        <div class="tg-gauge-wrap">
-          <svg viewBox="0 0 80 80" class="tg-gauge-svg">
-            <circle class="tg-gauge-bg" cx="40" cy="40" r="32"/>
-            <circle class="tg-gauge-fg" cx="40" cy="40" r="32" stroke="${pct>=100?'var(--green)':m.color}"
-              stroke-dasharray="${CIRCUM}" stroke-dashoffset="${off}" stroke-linecap="round" transform="rotate(-90 40 40)"/>
-          </svg>
-          <div class="tg-gauge-center"><span class="tg-pct">${pct}%</span></div>
-        </div>
-        <div class="tg-details">
-          <span class="material-symbols-outlined tg-ms-icon" style="color:${pct>=100?'var(--green)':m.color};">${m.icon}</span>
-          <div class="tg-progress-label">${val} <span>/ ${o.target} ${m.label}</span></div>
-        </div>
-      </div>`;
+    const col = pct>=100 ? 'var(--dc-pos)' : m.color;
+    return `<div class="rtgc-r"><span class="material-symbols-outlined" style="color:${col}">${m.icon}</span><span class="nm">${m.name}</span><div class="dc-bar thin"><i style="width:${pct}%;background:${col}"></i></div><span class="vl">${val}<small> / ${o.target}${m.unit}</small></span></div>`;
   }).join('');
-  container.innerHTML = total + goals;
+  let close = '';
+  if(c && !c.closed && w.phase==='current'){
+    close = `<div class="rtgc-close"><b>Do zamknięcia tygodnia</b> <span class="o">${String(c.km).replace('.',',')} km</span><span class="or">albo</span><span class="o">${c.pages} str.</span><span class="or">albo</span><span class="o">${c.gym} ${plN(c.gym,'trening','treningi','treningów')}</span></div>`;
+  } else if(c && c.closed){
+    close = `<div class="rtgc-close"><span class="chip pos">✓ Tydzień zamknięty</span> reszta to bonus</div>`;
+  }
+  const bk = (RTG.library ? RTG.library(st) : []).filter(b=>b.status==='reading')[0];
+  const book = bk ? `<div class="rtgc-book"><span class="material-symbols-outlined" style="color:var(--dc-read)">auto_stories</span><div class="tt"><b>${bk.title}</b><span>str. ${bk.page}${bk.total?' / '+bk.total:''}${bk.pct!=null?' · '+bk.pct+'%':''}</span></div><div class="dc-bar thin" style="width:90px"><i style="width:${bk.pct||0}%;background:var(--dc-read)"></i></div></div>` : '';
+  container.innerHTML = `
+    <div class="rtgc">
+      <div class="rtgc-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${R0}" fill="none" stroke="#eef0f4" stroke-width="9"/><circle cx="50" cy="50" r="${R0}" fill="none" stroke="${ringCol}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C0.toFixed(2)}" stroke-dashoffset="${(C0*(1-Math.min(100,w.score)/100)).toFixed(2)}"/></svg><div class="c"><b style="color:${done?'var(--dc-pos)':'inherit'}">${w.score}%</b><span>${title.replace('Tydzień ','tydz. ').replace(' z ','/')}</span></div></div>
+      <div>
+        <div class="rtgc-rows">${rows}</div>
+        <div class="rtgc-hist" title="Ostatnie tygodnie">${hist.map(x=>`<i class="${x.closed?'d':x.score>=40?'p':''}" title="${x.mon}: ${x.score}%"></i>`).join('')}${sum.seasonStarted?`<span style="font-size:11px;color:var(--dc-mut);margin-left:6px">seria ${sum.streak} tyg.</span>`:''}</div>
+      </div>
+    </div>
+    ${(close||book)?`<div class="rtgc-foot">${close}${book}</div>`:''}`;
+  renderDashTodo();
+}
+
+/* === KARTY (biznes): liczby z silnika cards.js, uruchomionego w ukrytej ramce, żeby nie mieszać nazw globalnych === */
+function renderCardsKPI(){
+  const box = document.getElementById('kpi-cards'), tile = document.getElementById('kt-cards');
+  if(!box) return;
+  const raw = localStorage.getItem(CARDS_STORAGE_KEY);
+  const head = `<div class="dc-h"><h3>Karty — sprzedaż</h3><a class="dc-link" href="cards.html">Szczegóły ${ico('arrow_forward')}</a></div>`;
+  if(!raw){ box.innerHTML = head + '<div class="dc-b"><div class="dc-empty">Brak danych modułu Karty.</div></div>'; return; }
+  box.innerHTML = head + '<div class="dc-b"><div class="dc-empty">Liczę…</div></div>';
+  const f = document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+  f.srcdoc = '<!doctype html><script>window.CARDS_HEADLESS=true<\/script><script src="cards.js"><\/script>';
+  f.onload = () => {
+    try{
+      const w = f.contentWindow; w.loadState(); const R = w.eval('M = compute(); capitalRecovery()'); const M = w.eval('M'); const ryc = Number(w.eval('settings.ryczalt')) || 0;
+      const T = new Date().toISOString().slice(0,10), addD = (d,n)=>{ const x=new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
+      const net = x => x.pnl - (x.gross - (x.vat||0)) * ryc / 100;
+      const sales = M.sales.filter(x => x.date <= T), deals = sales.filter(x => !x.returned && !x.isReturn);
+      const inR = (arr,from,to) => arr.filter(x => x.date >= from && x.date <= to);
+      const sm = (arr,fn) => arr.reduce((a,x)=>a+fn(x),0);
+      const d30 = inR(sales, addD(T,-29), T), p30 = inR(sales, addD(T,-59), addD(T,-30)), d7 = inR(deals, addD(T,-6), T);
+      const profit30 = sm(d30, net), profitP = sm(p30, net), rev30 = sm(inR(deals, addD(T,-29), T), x=>x.gross);
+      const onH = M.sealed.filter(b => !b.transit), tr = M.sealed.filter(b => b.transit);
+      const capH = sm(onH, b=>b.landed), capT = sm(tr, b=>b.landed);
+      const cnt30 = inR(deals, addD(T,-29), T).length;
+      const days = []; for(let i=6;i>=0;i--){ const d = addD(T,-i); const v = sm(sales.filter(x=>x.date===d), net); days.push({ d, v }); }
+      const mx = Math.max(1, ...days.map(x=>Math.abs(x.v)));
+      const DN = ['Nd','Pn','Wt','Śr','Cz','Pt','So'];
+      const delta = profitP > 0 ? Math.round((profit30-profitP)/profitP*100) : null;
+      DASH.cards = { transit: tr.length, transitCap: capT, onHand: onH.length, missing: R.missing, spent: R.spent, today: sm(deals.filter(x=>x.date===T), net), todayN: deals.filter(x=>x.date===T).length };
+      box.innerHTML = head + `<div class="dc-b">
+        <div class="cx2-flow">
+          <div><div class="k">${ico('payments')}Zysk 30 dni</div><div class="v ${profit30>=0?'pos':'neg'}">${fmt(profit30)}</div><div class="n">${cnt30} ${plN(cnt30,'sprzedaż','sprzedaże','sprzedaży')} · przychód ${fmt(rev30)}</div></div>
+          <div><div class="k">${ico('inventory_2')}Na stanie</div><div class="v">${onH.length}<small>szt.</small></div><div class="n">${fmt(capH)} kosztu</div></div>
+          <div><div class="k">${ico('local_shipping')}W drodze</div><div class="v">${tr.length}<small>szt.</small></div><div class="n">${tr.length?fmt(capT)+' zapłacone':'nic nie jedzie'}</div></div>
+          <div><div class="k">${ico('restore')}Do odzyskania</div><div class="v warn">${fmt(R.missing)}</div><div class="n">wydane ${fmt(R.spent)}</div></div>
+        </div>
+        <div class="cx2-days">${days.map(x=>`<div class="col" title="${x.d}: ${fmt(x.v)}"><i class="${x.v<0?'neg':''}" style="height:${Math.max(3,Math.abs(x.v)/mx*44)}px"></i><span>${DN[new Date(x.d+'T00:00:00Z').getUTCDay()]}</span></div>`).join('')}</div>
+        <div class="cx2-cap"><span>Zysk na czysto, ostatnie 7 dni</span><span><b style="color:var(--dc-ink2)">${fmt(sm(d7,net))}</b> · ${d7.length} ${plN(d7.length,'sprzedaż','sprzedaże','sprzedaży')}</span></div>
+      </div>`;
+      if(tile) tile.innerHTML = `<div class="l">${ico('style')}Karty — zysk 30 dni</div><div class="v ${profit30>=0?'pos':'neg'}">${profit30>=0?'+':''}${fmt(profit30,'')}<small>PLN</small></div><div class="n">${cnt30} ${plN(cnt30,'sprzedaż','sprzedaże','sprzedaży')}${delta!=null?` · <span class="chip ${delta>=0?'pos':'neg'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)}%</span>`:''}</div>`;
+      renderDashTodo();
+    }catch(e){ box.innerHTML = head + '<div class="dc-b"><div class="dc-empty">Nie udało się policzyć kart.</div></div>'; }
+    setTimeout(()=>f.remove(), 0);
+  };
+  document.body.appendChild(f);
+}
+
+/* === DO ZROBIENIA: jedna lista z tego, co wymaga uwagi w całej aplikacji === */
+function renderDashTodo(){
+  const el = document.getElementById('dash-todo'); if(!el) return;
+  const items = [];
+  const add = (icon, tn, t, d, href) => items.push({ icon, tn, t, d, href });
+  try{
+    if(window.RTG){
+      const st = RTG.load(), sm = RTG.summary(st), c = sm.close;
+      if(c && !c.closed && sm.cur.phase==='current') add('flag', c.pct>50?'warn':'acc', `Road to Glory: brakuje ${c.pct} pkt proc. do zamknięcia tygodnia`, `${String(c.km).replace('.',',')} km albo ${c.pages} str. albo ${c.gym} ${plN(c.gym,'trening','treningi','treningów')} · zostało ${sm.cur.left} ${plN(sm.cur.left,'dzień','dni','dni')}`, 'trainings.html');
+    }
+  }catch(e){}
+  if(DASH.overdue > 0) add('assignment_late','neg',`${DASH.overdue} ${plN(DASH.overdue,'zadanie zaległe','zadania zaległe','zadań zaległych')}`, DASH.today>0 ? `plus ${DASH.today} na dziś` : 'nic nie wisi na dziś', 'tasks.html');
+  else if(DASH.today > 0) add('assignment','acc',`${DASH.today} ${plN(DASH.today,'zadanie','zadania','zadań')} na dziś`, 'zespół i Twoje', 'tasks.html');
+  if(DASH.buffer != null && DASH.buffer < 0) add('account_balance_wallet','neg',`Przekroczony zapas budżetu o ${fmt(-DASH.buffer)}`, 'wydatki wyprzedzają dzienny limit', 'budget.html');
+  if(DASH.cards){
+    if(DASH.cards.transit > 0) add('local_shipping','acc',`W drodze: ${DASH.cards.transit} ${plN(DASH.cards.transit,'sztuka','sztuki','sztuk')}`, `${fmt(DASH.cards.transitCap)} już zapłacone`, 'cards.html');
+    if(DASH.cards.todayN > 0) add('sell','pos',`Dziś sprzedane: ${DASH.cards.todayN} ${plN(DASH.cards.todayN,'sztuka','sztuki','sztuk')}`, `zysk na czysto ${fmt(DASH.cards.today)}`, 'cards.html');
+  }
+  if(DASH.loanNext) add('credit_card','mut',`Rata kredytu ${DASH.loanNext.key.replace('-','/')}: ${fmt(DASH.loanNext.total)}`, 'najbliższa płatność', 'loan.html');
+  const ts = Number(localStorage.getItem(BACKUP_TIMESTAMP_KEY)); const bd = ts ? Math.floor((Date.now()-ts)/864e5) : null;
+  if(bd == null || bd >= 3) add('cloud_upload','warn', bd==null ? 'Nie robiłeś jeszcze backupu' : `Ostatni backup ${bd} dni temu`, 'Eksport w prawym górnym rogu', '');
+  document.getElementById('dt-sub').textContent = items.length ? items.length + ' ' + plN(items.length,'rzecz','rzeczy','rzeczy') : '';
+  el.innerHTML = items.length
+    ? '<div class="dt-list">' + items.map(i => `<${i.href?'a href="'+i.href+'"':'div'} class="dt-i"><span class="ic ${i.tn}">${ico(i.icon)}</span><div><div class="t">${i.t}</div><div class="d">${i.d}</div></div>${i.href?'<span class="material-symbols-outlined go">chevron_right</span>':''}</${i.href?'a':'div'}>`).join('') + '</div>'
+    : '<div class="dc-empty">Wszystko ogarnięte 🎉</div>';
 }
 
 /* === MISC === */
@@ -1745,8 +1709,10 @@ function renderAll(){
   renderInvestmentKPI();
   renderTrainingGoals();
   renderLoanCard();
+  renderCardsKPI();
   renderUpcomingTasks();  /* fills hidden #upcoming-tasks-list — kept for compat */
   renderBackupStatus();
+  renderDashTodo();
 }
 window.addEventListener('load', renderAll);
 document.addEventListener('keydown', (e)=>{
