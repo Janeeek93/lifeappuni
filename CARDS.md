@@ -70,6 +70,15 @@ i w drodze) wystarczy na krócej niż czas dostawy + 14 dni; ilość do zamówie
 VAT od prowizji i wysyłki (kanał z `feeVat` / `shipVat`) silnik liczy jako VAT naliczony
 w okresie sprzedaży i dolicza do zysku — rachunek spójności dalej domyka się do zera.
 
+## Własna strona (refractor.cards)
+
+Sklep własny jest w module jak każdy kanał, a dodatkowo ma zakładkę **Strona**.
+
+- **Kanał `refractor.cards`** (Ustawienia → Kanały): prowizja 1,5% + 1 zł (Stripe, karta EOG), wysyłka 12 zł po stronie sprzedawcy (darmowa dla kupującego — do potwierdzenia po pierwszych paczkach), faktury za prowizję bez VAT PL. Dodaje się sam przy wczytaniu danych. Pokazuje się w Magazynie jak Vinted, Allegro i Empik: cena, zysk, ROI i różnica do rekomendowanej.
+- **Zakładka Strona**: produkty na stanie i w drodze, koszt netto, **cena na stronie** (edytowalna, zapisana w `state.listings[nazwa]['refractor.cards']`), zysk i ROI przy tej cenie, rekomendacja dla docelowego ROI, ceny z innych kanałów i **slug** produktu na stronie (`state.site.slugs`). Status: *na stronie* (cena = ta, którą ostatnio wgrano), *do wysłania* (cena zmieniona), *bez ceny*, *bez sluga*.
+- **Ceny na stronę**: przycisk „Pobierz ceny dla strony” zapisuje `ceny-strony_<data>.json` (`{ slug: cena }`). Wgrywanie do sklepu: backup z LifeOS + workflow „Stan magazynowy” → opcja `ceny` (`slug=cena,slug=cena`). Po wgraniu ceny trafiają do `state.site.synced`, więc znikają z „do wysłania”.
+- Nowe pola: `state.site = { slugs: { 'Nazwa produktu': 'slug' }, synced: { 'Nazwa produktu': cena } }`.
+
 ## Poprzednia wersja — zakładki (cards-legacy.html)
 
 | Zakładka | Do czego służy |

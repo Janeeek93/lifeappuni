@@ -74,6 +74,9 @@ const SUGGEST = {
   buyChannels: ['Vinted', 'eBay', 'Cardmarket', 'Allegro', 'OLX', 'Facebook / grupy', 'Whatnot', 'Giełda / konwent', 'Kartenhaus DE', 'MagicMadhouse UK', 'Sklep PL']
 };
 
+/** Nazwa kanału własnej strony w ustawieniach i w state.listings. */
+const SITE_CH = 'refractor.cards';
+
 const EMPTY_STATE = {
   version: 1,
   settings: null,
@@ -86,7 +89,8 @@ const EMPTY_STATE = {
   shops: [],               // baza sklepów: { id, name, cc, url, cur, st: b2b|fv|import|none|unknown, ct?: 'wait' (napisane, czekam), ctVia?: mail|form, ctDate?, note, alias[] }
   dwDone: {},              // dni sprzedaży wprowadzone do ING jako dowód wewnętrzny: { '2026-11-12': true }
   listings: {},            // gdzie towar jest wystawiony: { 'Nazwa produktu' | 'card:<id>': { Vinted: 'on' | 'skip' } }
-  deals: []                // zapisane oferty zakupu: { id, url, name, price, cur, ship, vat: net|fv|none, shopId, sell, note, added }
+  deals: [],               // zapisane oferty zakupu: { id, url, name, price, cur, ship, vat: net|fv|none, shopId, sell, note, added }
+  site: {}                 // własna strona (refractor.cards): { slugs: { 'Nazwa produktu': 'slug-na-stronie' }, synced: { 'Nazwa produktu': cena ostatnio wysłana na stronę } }; cena docelowa siedzi w listings[nazwa]['refractor.cards']
 };
 
 let state = null;
@@ -224,6 +228,8 @@ function loadState() {
   settings.vat = Object.assign(structuredClone(DEFAULT_SETTINGS.vat), settings.vat || {});
   if (!Array.isArray(settings.channels) || !settings.channels.length) settings.channels = structuredClone(DEFAULT_SETTINGS.channels);
   if (!settings.channels.some(channel => channel.name === 'Empik')) settings.channels.push({ name: 'Empik', fee: 0 });
+  /* Własna strona: płatność przez Stripe (karta EOG 1,5% + 1 zł), faktury za prowizję bez VAT PL. Wysyłkę ponoszę sam (darmowa dla kupującego). */
+  if (!settings.channels.some(channel => channel.name === SITE_CH)) settings.channels.push({ name: SITE_CH, fee: 1.5, fixed: 1, ship: 12, feeVat: false, shipVat: false });
   /* Kanały: prowizja %, opłata stała, wysyłka po stronie sprzedawcy i czy platforma
      wystawia fakturę z VAT na firmę (wtedy VAT od prowizji / wysyłki się odlicza). */
   const INVOICING = ['Allegro', 'Empik', 'eBay', 'Cardmarket', 'Whatnot'];
@@ -237,6 +243,9 @@ function loadState() {
   if (!state.dwDone || typeof state.dwDone !== 'object') state.dwDone = {};
   if (!state.listings || typeof state.listings !== 'object' || Array.isArray(state.listings)) state.listings = {};
   if (!Array.isArray(state.deals)) state.deals = [];
+  if (!state.site || typeof state.site !== 'object' || Array.isArray(state.site)) state.site = {};
+  if (!state.site.slugs || typeof state.site.slugs !== 'object') state.site.slugs = {};
+  if (!state.site.synced || typeof state.site.synced !== 'object') state.site.synced = {};
   state.settings = settings;
 
   /* Samonaprawa: box otwarty, ale któryś pull bez zapisanej bazy kosztowej

@@ -30,7 +30,7 @@ const RYC = () => num(settings.ryczalt);
 const TM = () => num(settings.targetMargin);
 const vin = g => g * vatRate() / (100 + vatRate());
 
-const CH_COLORS = { Vinted: '#09b1ba', Empik: '#e2001a', Allegro: '#ff5a00', eBay: '#0064d2', Cardmarket: '#1f3a93', Whatnot: '#e0a100', OLX: '#002f34' };
+const CH_COLORS = { Vinted: '#09b1ba', Empik: '#e2001a', Allegro: '#ff5a00', eBay: '#0064d2', Cardmarket: '#1f3a93', Whatnot: '#e0a100', OLX: '#002f34', 'refractor.cards': '#0f6b4f' };
 const chColor = n => CH_COLORS[n] || PALETTE[(Math.max(0, settings.channels.findIndex(c => c.name === n)) + 3) % PALETTE.length];
 const dot = n => `<span class="cx-dot" style="background:${chColor(n)}"></span>`;
 const kindIco = k => `<span class="cx-kind ${k === 'card' ? 'kc' : 'kb'}" title="${k === 'card' ? 'Karta' : 'Box'}"><span class="material-symbols-outlined">${k === 'card' ? 'style' : 'inventory_2'}</span></span>`;
@@ -141,7 +141,7 @@ function go(v) {
   try { history.replaceState(null, '', '#' + v); } catch (e) { /* plik lokalny bez historii */ }
 }
 function renderView(v) {
-  ({ home: renderHome, stock: renderStock, sales: renderSales, buys: renderBuys, shops: renderShops, deals: renderDeals, results: renderResults, vat: renderVat, rev: renderRev, settings: renderSettings }[v] || renderHome)();
+  ({ home: renderHome, stock: renderStock, site: renderSite, sales: renderSales, buys: renderBuys, shops: renderShops, deals: renderDeals, results: renderResults, vat: renderVat, rev: renderRev, settings: renderSettings }[v] || renderHome)();
 }
 function renderAll() {
   renderCounts();
@@ -155,6 +155,8 @@ function commit(msg, kind = 'ok') {
 }
 function renderCounts() {
   $('cnt-stock').textContent = sum(onHand(), g => g.n);
+  const ns = siteRows().filter(r => r.status === 'send').length;
+  $('cnt-site').hidden = !ns; $('cnt-site').textContent = ns; $('cnt-site').title = 'ceny do wgrania na stronę';
   const unk = (state.shops || []).filter(s => shStage(s) === 'new').length, nd = (state.deals || []).length;
   $('cnt-deals').hidden = !nd; $('cnt-deals').textContent = nd; $('cnt-deals').title = 'zapisane okazje';
   const dw = dwPending().length, vatDue = vatUnpaid();
@@ -334,6 +336,99 @@ function cardListing(id) {
 function unlist(i) {
   const x = staleListings()[i]; if (!x) return;
   delete state.listings[x.name]; savePrefs(); renderAll(); toast(`Ogłoszenia zdjęte: ${x.name}`, 'ok');
+}
+
+/* ============================================================
+   STRONA — własny sklep (refractor.cards): ceny docelowe, zysk i ROI
+   ============================================================ */
+const SITE_F = { f: 'all', q: '' };
+const siteCh = () => chOf(SITE_CH);
+/** Produkty na stanie lub w drodze, po jednym wierszu na nazwę (z ceną i slugiem strony). */
+function siteRows() {
+  const names = [...new Set(G.map(g => g.name))];
+  const ch = siteCh();
+  return names.map(name => {
+    const gs = G.filter(g => g.name === name), g = gs.find(x => !x.transit) || gs[0];
+    const n = sum(gs.filter(x => !x.transit), x => x.n), tr = sum(gs.filter(x => x.transit), x => x.n);
+    const it = gItem(g), price = lstPrice(name, SITE_CH), rec = recommend(it, ch);
+    const slug = (state.site.slugs || {})[name] || '', synced = (state.site.synced || {})[name] || 0;
+    const status = !slug ? 'noslug' : !price ? 'noprice' : price === synced ? 'ok' : 'send';
+    return { name, n, tr, g, it, price, rec, slug, synced, status, r: calc(it, ch, price || rec) };
+  }).sort((a, b) => (b.n + b.tr > 0) - (a.n + a.tr > 0) || b.g.capital - a.g.capital);
+}
+const SITE_ST = { ok: ['pos', 'na stronie'], send: ['acc', 'do wysłania'], noprice: ['warn', 'bez ceny'], noslug: ['warn', 'bez sluga'] };
+function siteCells(r) {
+  const o = k => lstPrice(r.name, k);
+  const ref = [['Empik', o('Empik')], ['Allegro', o('Allegro')], ['Vinted', o('Vinted')]].filter(x => x[1]).map(([c, p]) => `<span class="cx-pill">${dot(c)}${fmt(p)}</span>`).join(' ') || '<span class="cx-note">—</span>';
+  const d = r.price ? r.price - r.rec : 0;
+  return { ref, d };
+}
+function siteOut(r) {
+  const P = r.price || r.rec, x = r.r;
+  return `<b class="${x.profit < 0 ? 'neg' : x.roi < TM() - 0.5 ? 'warn' : 'pos'}">${fmt(x.profit)}</b><span class="cx-note"> · ROI ${pct(x.roi)}${r.price ? '' : ' (przy rekom.)'}</span>`;
+}
+function renderSite() {
+  const all = siteRows(), ch = siteCh();
+  const withPrice = all.filter(r => r.price && (r.n + r.tr) > 0);
+  const inStock = all.filter(r => r.n + r.tr > 0);
+  const cost = sum(withPrice, r => r.g.cost * (r.n + r.tr)), prof = sum(withPrice, r => r.r.profit * (r.n + r.tr));
+  const val = sum(withPrice, r => r.price * (r.n + r.tr));
+  const nsend = all.filter(r => r.status === 'send').length;
+  $('site-kpi').innerHTML = [
+    kpi('Produkty z ceną na stronie', `${withPrice.length}<span class="cx-note"> / ${inStock.length}</span>`, `${inStock.length - withPrice.length} do wyceny`),
+    kpi('Towar w cenach strony', fmt(val), `koszt netto ${fmt(cost)}`),
+    kpi('Zysk po sprzedaży wszystkiego', fmt(prof), cost ? `ROI ${pct(prof / cost * 100)} · cel ${pct(TM())}` : '—', prof >= 0 ? 'pos' : 'neg'),
+    kpi('Do wysłania na stronę', String(nsend), nsend ? 'cena zmieniona od ostatniej wgranej' : 'wszystko zsynchronizowane', nsend ? 'warn' : 'pos')
+  ].join('');
+  let rows = all;
+  if (SITE_F.f === 'send') rows = rows.filter(r => r.status === 'send');
+  else if (SITE_F.f === 'noprice') rows = rows.filter(r => r.status === 'noprice');
+  else if (SITE_F.f === 'noslug') rows = rows.filter(r => r.status === 'noslug');
+  if (SITE_F.q) rows = rows.filter(r => r.name.toLowerCase().includes(SITE_F.q) || r.slug.includes(SITE_F.q));
+  segSet('site-filter', SITE_F.f);
+  if (!rows.length) { $('site-list').innerHTML = `<div class="tc-card">${empty('Brak produktów dla tego filtra.')}</div>`; return; }
+  $('site-list').innerHTML = `<div class="tc-card"><div class="tc-tbl-wrap"><table class="tc-tbl cx-fit"><thead><tr><th>Produkt</th><th class="num">Stan</th><th class="num">Koszt netto</th><th>Cena na stronie</th><th>Zysk / ROI</th><th class="num">Rekom.</th><th>Inne kanały</th><th>Slug na stronie</th><th></th></tr></thead><tbody>
+    ${rows.map((r, i) => { const { ref } = siteCells(r), st = SITE_ST[r.status], dif = r.price ? r.price - r.rec : 0; return `<tr id="site-${i}">
+      <td class="wrap">${esc(r.name)}</td>
+      <td class="num">${r.n}${r.tr ? `<span class="cx-note"> +${r.tr} w drodze</span>` : ''}</td>
+      <td class="num mut">${fmt(r.g.cost)}</td>
+      <td><label class="pin" style="display:inline-flex"><input inputmode="decimal" autocomplete="off" aria-label="Cena na stronie: ${esc(r.name)}" value="${pStr(r.price)}" placeholder="${Math.round(r.rec)}" data-n="${esc(r.name)}" oninput="UI.sitePriceLive(this)" onchange="UI.sitePrice(this)" onkeydown="if(event.key==='Enter')this.blur()"><span>zł</span></label>${r.synced && r.price && r.synced !== r.price ? `<div class="cx-note">na stronie teraz ${fmt(r.synced)}</div>` : ''}</td>
+      <td class="out">${siteOut(r)}</td>
+      <td class="num">${fmt(r.rec)}${r.price && Math.abs(dif) >= 0.5 ? `<div class="cx-note ${dif < 0 ? 'warn' : 'pos'}">${dif > 0 ? '+' : '−'}${fmt(Math.abs(dif))}</div>` : ''}</td>
+      <td>${ref}</td>
+      <td><input class="cx-search" style="min-width:230px" value="${esc(r.slug)}" placeholder="np. topps-manchester-city-team-set-2024-25" data-n="${esc(r.name)}" onchange="UI.siteSlug(this)"></td>
+      <td><span class="cx-pill ${st[0]}">${st[1]}</span></td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+}
+/** Podgląd zysku podczas pisania — bez przebudowy tabeli. */
+function sitePriceLive(el) {
+  const r = siteRows().find(x => x.name === el.dataset.n); if (!r) return;
+  const P = parseP(el.value), x = calc(r.it, siteCh(), P || r.rec);
+  const td = el.closest('tr').querySelector('.out');
+  if (td) td.innerHTML = siteOut({ ...r, price: P, r: x });
+}
+function sitePrice(el) {
+  const name = el.dataset.n, P = parseP(el.value), had = lstPrice(name, SITE_CH);
+  if (P === had) { setTimeout(renderSite, 0); return; }
+  setListing(name, SITE_CH, P || (lst(name, SITE_CH) === 'on' ? 'on' : ''));
+  savePrefs(); renderCounts();
+  /* Przebudowa po zdarzeniu: zmiana pola kończy się blurem, a podmiana tabeli w jego trakcie rzuca błąd DOM. */
+  setTimeout(renderSite, 0);
+}
+function siteSlug(el) {
+  const name = el.dataset.n, v = String(el.value || '').trim().toLowerCase();
+  if (v && !/^[a-z0-9-]+$/.test(v)) { toast('Slug: tylko małe litery, cyfry i myślniki', 'warn'); setTimeout(renderSite, 0); return; }
+  if (v) state.site.slugs[name] = v; else delete state.site.slugs[name];
+  savePrefs(); renderCounts(); setTimeout(renderSite, 0);
+}
+/** Plik z cenami do wgrania na stronę: { slug: cena } dla produktów z ceną i slugiem. */
+function siteExport() {
+  const prices = {};
+  siteRows().filter(r => r.slug && r.price).forEach(r => { prices[r.slug] = r.price; });
+  const n = Object.keys(prices).length;
+  if (!n) { toast('Brak produktów z ceną i slugiem', 'warn'); return; }
+  download(`ceny-strony_${today()}.json`, JSON.stringify({ generated: today(), channel: SITE_CH, prices }, null, 1), 'application/json');
+  toast(`Pobrano ceny dla strony: ${n} produktów`, 'ok');
 }
 
 /* ============================================================
@@ -1843,6 +1938,8 @@ function init() {
   document.querySelectorAll('#cx-tabs .trade-tab, .cx-gear').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
   segBind('stock-kind', v => { stockKind = v; renderStock(); });
   segBind('stock-filter', v => { stockF = v; stockCh = ''; renderStock(); });
+  segBind('site-filter', v => { SITE_F.f = v; renderSite(); });
+  $('site-q').addEventListener('input', () => { SITE_F.q = getv('site-q').trim().toLowerCase(); renderSite(); });
   $('stock-q').addEventListener('input', renderStock);
   segBind('sf-kind', v => { SF.k = v; renderSales(); });
   $('sf-q').addEventListener('input', () => { SF.q = getv('sf-q').trim().toLowerCase(); renderSales(); });
@@ -1870,7 +1967,7 @@ function init() {
   window.addEventListener('storage', e => { if (e.key === CARDS_KEY) { loadState(); rebuild(); renderAll(); } });
   renderCounts();
   const h = (location.hash || '').slice(1);
-  go(['home', 'stock', 'sales', 'buys', 'shops', 'deals', 'results', 'vat', 'rev', 'settings'].includes(h) ? h : 'home');
+  go(['home', 'stock', 'site', 'sales', 'buys', 'shops', 'deals', 'results', 'vat', 'rev', 'settings'].includes(h) ? h : 'home');
 }
 
 window.UI = {
@@ -1882,6 +1979,7 @@ window.UI = {
   cycleListing, cardListing, unlist, cardTodo: () => { cardTodo = !cardTodo; renderStock(); },
   sellAt: (gi, ci) => { const g = G[gi], c = LCH()[ci]; if (g && c) openSell('box', g.key, c.name, lstPrice(g.name, c.name) || recommend(gItem(g), c)); },
   myPrice, myPriceLive,
+  sitePrice, sitePriceLive, siteSlug, siteExport,
   openDeal, saveDeal, deleteDeal, dealToBuy,
   openCalc, calcToBuy, calcToDeal, kTry, kRoi: v => { setv('k-roi', v); renderCalc(); },
   openShop, saveShop, closeShop, deleteShop, setShopSt, setShopCt,
