@@ -1178,6 +1178,17 @@ function editCart() {
 const sNoVat = () => !vatOn() || (getv('s-date') || today()) < vatFrom();
 function sCh() { const c = chOf(S.ch); return { ...c, fee: numIn('s-pct'), fixed: S.mode === 'edit' && S.sale ? num(S.sale.feeAbs) : num(c.fixed), ship: numIn('s-ship') }; }
 function setFeeFromCh() { const c = chOf(S.ch); setv('s-pct', num(c.fee)); setv('s-ship', num(c.ship)); }
+/** Przewoźnik po kwocie wysyłki z formularza (cały koszyk = jedna paczka). */
+const carrierByShip = v => (settings.carriers || []).find(k => Math.abs(num(k.price) - num(v)) < 0.005) || null;
+/** Zapisywany przy sprzedaży przewoźnik (tylko dla kanałów z Apaczką, tylko gdy kwota zgadza się z cennikiem). */
+const carrierId = () => { const k = chOf(S.ch).carrier ? carrierByShip(numIn('s-ship')) : null; return k ? k.id : ''; };
+function renderCarrier() {
+  const c = chOf(S.ch), w = $('s-carrier-w');
+  w.hidden = !c.carrier;
+  if (!c.carrier) return;
+  const cur = carrierByShip(numIn('s-ship'));
+  chipRow('s-carrier', [...(settings.carriers || []).map(k => [k.id, `${esc(k.name)} · ${fmt2(num(k.price))}`]), ['', 'inna kwota']], cur ? cur.id : '', v => { const k = (settings.carriers || []).find(x => x.id === v); if (k) setv('s-ship', num(k.price)); renderSell(); });
+}
 function defaultPrice() {
   const it = sItem(); if (!it) return '';
   if (S.kind === 'card') return Math.max(Math.round(it.value || 0), recommend(it, sCh(), 0, sNoVat()));
@@ -1220,7 +1231,8 @@ function editSale(kind, id) {
 function renderSell() {
   const it = sItem(), ch = sCh(), cfg = chOf(S.ch), nv = sNoVat();
   chipRow('s-ch', CHS().concat(CHS().some(c => c.name === S.ch) ? [] : [cfg]).map(c => [c.name, `${dot(c.name)}${esc(c.name)}`]), S.ch, v => { S.ch = v; setFeeFromCh(); if (S.mode === 'new') setv('s-price', defaultPrice()); renderSell(); });
-  const diff = Math.abs(num(ch.fee) - num(cfg.fee)) > 0.001 || Math.abs(num(ch.ship) - num(cfg.ship)) > 0.001;
+  renderCarrier();
+  const diff = Math.abs(num(ch.fee) - num(cfg.fee)) > 0.001 || (Math.abs(num(ch.ship) - num(cfg.ship)) > 0.001 && !(cfg.carrier && carrierByShip(ch.ship)));
   $('s-fee-hint').innerHTML = diff ? `<span class="cx-pill warn">inaczej niż w ustawieniach ${esc(cfg.name)}</span> (${num(cfg.fee)}% · ${fmt2(num(cfg.ship))}) — zapisze się tylko przy tej sprzedaży. <a href="#" onclick="UI.feeReset();return false">Przywróć</a>` : `Z ustawień kanału ${esc(cfg.name)}. Jeśli box wpadł w inną kategorię, popraw tylko tutaj.`;
   if (!it) { $('s-wf').innerHTML = empty('Brak towaru do sprzedaży.'); $('s-res').innerHTML = ''; return; }
   if (S.mode === 'new') {
@@ -1265,12 +1277,12 @@ function saveSale() {
   if (S.mode === 'edit') {
     const ref = S.ref.kind === 'card' ? state.cards.find(c => c.id === S.ref.id) : state.boxes.find(b => b.id === S.ref.id);
     const prevOrder = ref.sale.orderId, before = prevOrder ? allSold().filter(o => o.ref.sale.orderId === prevOrder) : [];
-    ref.sale = { ...ref.sale, date, price: P, currency: 'PLN', fx: null, channel: S.ch, feePct: num(ch.fee), shippingOut: num(ch.ship), invoiced: $('s-inv').checked };
+    ref.sale = { ...ref.sale, date, price: P, currency: 'PLN', fx: null, channel: S.ch, feePct: num(ch.fee), shippingOut: num(ch.ship), invoiced: $('s-inv').checked, carrier: carrierId() };
     if (S.members.length > 1) {
       /* koszyk: wspólna data, kanał i prowizja %, wysyłka i opłata stała dzielone po cenach */
       const cart = editCart(), oid = prevOrder || uid('sord'), prices = cart.map(l => l.P);
       const sh = splitBy(numIn('s-ship'), prices), fx = splitBy(sum(cart, l => num(l.ref.sale.feeAbs)), prices);
-      cart.forEach((l, i) => Object.assign(l.ref.sale, { date, channel: S.ch, feePct: num(ch.fee), shippingOut: sh[i], feeAbs: fx[i], orderId: oid }));
+      cart.forEach((l, i) => Object.assign(l.ref.sale, { date, channel: S.ch, feePct: num(ch.fee), shippingOut: sh[i], feeAbs: fx[i], orderId: oid, carrier: carrierId() }));
     }
     /* pozycje odznaczone z koszyka wracają jako osobne sprzedaże (wysyłka zostaje, jaka była) */
     before.filter(o => !S.members.includes(o.ref.id)).forEach(o => { o.ref.sale.orderId = ''; });
@@ -1287,7 +1299,7 @@ function saveSale() {
   const multi = lines.length > 1, prices = lines.map(l => l.P), sh = splitBy(num(ch.ship), prices), fxs = splitBy(num(ch.fixed), prices), oid = multi ? uid('sord') : '';
   const used = new Set(); let pnl = 0, unlistMsg = '';
   lines.forEach((l, i) => {
-    const sale = { date, price: l.P, currency: 'PLN', fx: null, channel: S.ch, feePct: num(ch.fee), feeAbs: multi ? fxs[i] : num(ch.fixed), shippingOut: multi ? sh[i] : num(ch.ship), shippingIn: 0, orderId: oid, refund: 0, invoiced: $('s-inv').checked, note: '' };
+    const sale = { date, price: l.P, currency: 'PLN', fx: null, channel: S.ch, feePct: num(ch.fee), feeAbs: multi ? fxs[i] : num(ch.fixed), shippingOut: multi ? sh[i] : num(ch.ship), shippingIn: 0, orderId: oid, refund: 0, invoiced: $('s-inv').checked, note: '', carrier: carrierId() };
     if (l.kind === 'card') {
       const card = state.cards.find(c => c.id === l.x.id);
       card.sale = sale; card.status = 'sold'; card.listing = null;

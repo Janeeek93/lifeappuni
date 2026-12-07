@@ -79,6 +79,14 @@ Sklep własny jest w module jak każdy kanał, a dodatkowo ma zakładkę **Stron
 - **Ceny na stronę**: przycisk „Pobierz ceny dla strony” zapisuje `ceny-strony_<data>.json` (`{ slug: cena }`). Wgrywanie do sklepu: backup z LifeOS + workflow „Stan magazynowy” → opcja `ceny` (`slug=cena,slug=cena`). Po wgraniu ceny trafiają do `state.site.synced`, więc znikają z „do wysłania”.
 - Nowe pola: `state.site = { slugs: { 'Nazwa produktu': 'slug' }, synced: { 'Nazwa produktu': cena } }`.
 
+### Wysyłka przez Apaczkę (przewoźnik przy sprzedaży)
+
+Kanały z `carrier: true` (Empik, refractor.cards) pokazują w oknie sprzedaży wybór przewoźnika z `settings.carriers`:
+**InPost Paczkomat 15,23 zł brutto** i **Orlen Paczka 11,82 zł brutto** (ceny z Apaczki). Wybór wpisuje kwotę w pole wysyłki
+(przy koszyku to koszt całej paczki, dzielony po cenach), „inna kwota” zostawia pole do ręcznej zmiany (np. większa paczka InPost 16,36 zł).
+Netto liczy silnik jak zawsze: VAT z faktury Apaczki (`shipVat`) jest odliczany od wysyłki. Sprzedaż zapamiętuje `sale.carrier` (`inpost` / `orlen`).
+Domyślna wysyłka Empik i strony to teraz cena InPost (15,23 zł), jednorazowa migracja `settings.carrierV1`.
+
 ## Poprzednia wersja — zakładki (cards-legacy.html)
 
 | Zakładka | Do czego służy |

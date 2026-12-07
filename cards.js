@@ -77,6 +77,12 @@ const SUGGEST = {
 /** Nazwa kanału własnej strony w ustawieniach i w state.listings. */
 const SITE_CH = 'refractor.cards';
 
+/** Przewoźnicy z Apaczki: cena brutto za paczkę (VAT z faktury odliczamy jak przy wysyłce kanału). */
+const DEFAULT_CARRIERS = [
+  { id: 'inpost', name: 'InPost Paczkomat', price: 15.23 },
+  { id: 'orlen', name: 'Orlen Paczka', price: 11.82 }
+];
+
 const EMPTY_STATE = {
   version: 1,
   settings: null,
@@ -229,7 +235,17 @@ function loadState() {
   if (!Array.isArray(settings.channels) || !settings.channels.length) settings.channels = structuredClone(DEFAULT_SETTINGS.channels);
   if (!settings.channels.some(channel => channel.name === 'Empik')) settings.channels.push({ name: 'Empik', fee: 0 });
   /* Własna strona: płatność przez Stripe (karta EOG 1,5% + 1 zł), faktury za prowizję bez VAT PL. Wysyłkę ponoszę sam (darmowa dla kupującego). */
-  if (!settings.channels.some(channel => channel.name === SITE_CH)) settings.channels.push({ name: SITE_CH, fee: 1.5, fixed: 1, ship: 12, feeVat: false, shipVat: false });
+  if (!settings.channels.some(channel => channel.name === SITE_CH)) settings.channels.push({ name: SITE_CH, fee: 1.5, fixed: 1, ship: 15.23, feeVat: false, shipVat: true });
+  if (!Array.isArray(settings.carriers) || !settings.carriers.length) settings.carriers = structuredClone(DEFAULT_CARRIERS);
+  /* Kanały, na których wysyłam przez Apaczkę: przy sprzedaży wybieram przewoźnika (InPost / Orlen). */
+  for (const channel of settings.channels) if (channel.carrier == null) channel.carrier = ['Empik', SITE_CH].includes(channel.name);
+  /* Jednorazowo: wysyłka z Apaczki zamiast starego szacunku (Empik 16,49 zł, strona 12 zł). */
+  if (!settings.carrierV1) {
+    const emp = settings.channels.find(c => c.name === 'Empik'), site = settings.channels.find(c => c.name === SITE_CH);
+    if (emp && Math.abs(num(emp.ship) - 16.49) < 0.005) emp.ship = settings.carriers[0].price;
+    if (site) { if (Math.abs(num(site.ship) - 12) < 0.005) site.ship = settings.carriers[0].price; site.shipVat = true; }
+    settings.carrierV1 = true;
+  }
   /* Kanały: prowizja %, opłata stała, wysyłka po stronie sprzedawcy i czy platforma
      wystawia fakturę z VAT na firmę (wtedy VAT od prowizji / wysyłki się odlicza). */
   const INVOICING = ['Allegro', 'Empik', 'eBay', 'Cardmarket', 'Whatnot'];
