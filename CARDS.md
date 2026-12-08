@@ -79,6 +79,12 @@ Sklep własny jest w module jak każdy kanał, a dodatkowo ma zakładkę **Stron
 - **Ceny na stronę**: przycisk „Pobierz ceny dla strony” zapisuje `ceny-strony_<data>.json` (`{ slug: cena }`). Wgrywanie do sklepu: backup z LifeOS + workflow „Stan magazynowy” → opcja `ceny` (`slug=cena,slug=cena`). Po wgraniu ceny trafiają do `state.site.synced`, więc znikają z „do wysłania”.
 - Nowe pola: `state.site = { slugs: { 'Nazwa produktu': 'slug' }, synced: { 'Nazwa produktu': cena } }`.
 
+### Wyniki → Odzysk kapitału: czy biznes sam się finansuje
+
+Pod wykresem „Wydane vs wróciło” jest tabela miesięczna: przychód brutto, wydane (zakupy brutto z wysyłką i cłem plus koszty ogólne), **wróciło po wszystkich opłatach**
+(sprzedaż po prowizjach, wysyłce, VAT należnym i ryczałcie plus odzyskany VAT z zakupów), saldo miesiąca i **pokrycie wydatków** (wróciło ÷ wydane; ≥ 100% = zakupy sfinansowane sprzedażą).
+Przełącznik „po ryczałcie / przed ryczałtem” (`settings.recTax`) zmienia tylko tę sekcję; kafle u góry liczą gotówkę przed ryczałtem.
+
 ### Wysyłka przez Apaczkę (przewoźnik przy sprzedaży)
 
 Kanały z `carrier: true` (Empik, refractor.cards) pokazują w oknie sprzedaży wybór przewoźnika z `settings.carriers`:

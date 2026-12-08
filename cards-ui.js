@@ -829,11 +829,22 @@ function renderRecovery() {
   /* Wydane vs wróciło, miesięcznie */
   const ks = [...new Set([...M.boxes.map(b => mk(b.date)), ...M.sales.map(s => mk(s.date))])].filter(k => k && k <= mk(today())).sort();
   const spentK = k => sum(M.boxes.filter(b => mk(b.date) === k), b => b.landedGross) + sum(M.cards.filter(c => c.acq !== 'box' && mk(c.date) === k), c => cardOwnCost(c)) + sum(state.expenses.filter(e => mk(e.date) === k), e => num(e.amount));
-  const backK = k => sum(M.sales.filter(s => mk(s.date) === k), s => s.net - s.vat) + sum(M.vatAttr.events.filter(e => e.kind !== 'wnt' && mk(e.date) === k), e => e.vat);
-  let acc = 0; const S = ks.map(k => ({ k, s: spentK(k), b: backK(k) })).map(x => ({ ...x, acc: (acc += x.b - x.s) }));
+  /* Wróciło = gotówka ze sprzedaży po prowizjach, wysyłce i VAT należnym + odzyskany VAT z zakupów; domyślnie jeszcze po ryczałcie (wszystkie opłaty). */
+  const rycOn = settings.recTax !== 'before';
+  const vatBackK = k => sum(M.vatAttr.events.filter(e => e.kind !== 'wnt' && mk(e.date) === k), e => e.vat);
+  const rycK = k => sum(M.sales.filter(s => mk(s.date) === k), saleRyc);
+  const grossK = k => sum(M.sales.filter(s => mk(s.date) === k), s => s.gross);
+  const backK = k => sum(M.sales.filter(s => mk(s.date) === k), s => s.net - s.vat) + vatBackK(k) - (rycOn ? rycK(k) : 0);
+  let acc = 0; const S = ks.map(k => ({ k, s: spentK(k), b: backK(k), g: grossK(k), vb: vatBackK(k), ry: rycK(k) })).map(x => ({ ...x, acc: (acc += x.b - x.s) }));
+  segSet('rec-tax', rycOn ? 'after' : 'before');
   renderChart('ch-rec', { type: 'bar', data: { labels: S.map(x => monthLabel(x.k)), datasets: [
     lineDs('Saldo narastająco', S.map(x => Math.round(x.acc)), C.ink, { pointRadius: 3, order: 0 }),
-    barDs('Wydane', S.map(x => Math.round(x.s)), C.grey, { order: 1 }), barDs('Wróciło', S.map(x => Math.round(x.b)), C.green, { order: 1 })] }, options: baseOpts() });
+    barDs('Wydane', S.map(x => Math.round(x.s)), C.grey, { order: 1 }), barDs(rycOn ? 'Wróciło po wszystkich opłatach' : 'Wróciło', S.map(x => Math.round(x.b)), C.green, { order: 1 })] }, options: baseOpts() });
+  const cur = mk(today()), totS = sum(S, x => x.s), totB = sum(S, x => x.b);
+  $('r-rec-tbl').innerHTML = `<div class="tc-tbl-wrap" style="margin-top:12px"><table class="tc-tbl cx-fit"><thead><tr><th>Miesiąc</th><th class="num">Przychód brutto</th><th class="num">Wydane (zakupy i koszty)</th><th class="num">Wróciło${rycOn ? ' po ryczałcie' : ''}</th><th class="num">w tym VAT odzyskany</th><th class="num">Saldo miesiąca</th><th class="num">Pokrycie wydatków</th></tr></thead><tbody>
+    ${S.slice().reverse().map(x => { const cov = x.s > 0 ? x.b / x.s * 100 : null, d = x.b - x.s; return `<tr><td>${monthLabel(x.k)}${x.k === cur ? ' <span class="cx-pill">trwa</span>' : ''}</td><td class="num mut">${fmt(x.g)}</td><td class="num">${fmt(x.s)}</td><td class="num">${fmt(x.b)}</td><td class="num mut">${x.vb ? fmt(x.vb) : '—'}</td><td class="num ${d >= 0 ? 'pos' : 'neg'}"><b>${fmt(d)}</b></td><td class="num ${cov == null ? 'mut' : cov >= 100 ? 'pos' : cov >= 80 ? 'warn' : 'neg'}"><b>${cov == null ? '—' : pct(cov)}</b></td></tr>`; }).join('')}
+    </tbody><tfoot><tr><td>Razem</td><td class="num">${fmt(sum(S, x => x.g))}</td><td class="num">${fmt(totS)}</td><td class="num">${fmt(totB)}</td><td class="num">${fmt(sum(S, x => x.vb))}</td><td class="num ${totB - totS >= 0 ? 'pos' : 'neg'}"><b>${fmt(totB - totS)}</b></td><td class="num"><b>${totS ? pct(totB / totS * 100) : '—'}</b></td></tr></tfoot></table></div>
+    <p class="cx-note">Wydane to zakupy towaru brutto (z wysyłką i cłem) oraz koszty ogólne, także za towar, który jeszcze stoi na półce lub jest w drodze. Wróciło to sprzedaż po prowizjach i wysyłce, VAT należnym${rycOn ? ' i ryczałcie' : ''}, plus VAT odzyskany z zakupów (np. jednorazowa korekta za towar na stanie przy rejestracji VAT). Pokrycie powyżej 100% znaczy, że w tym miesiącu biznes sam sfinansował zakupy.</p>`;
   const self = S.filter(x => x.b >= x.s);
   $('r-rec-why').innerHTML = `<b>Biznes finansuje się sam</b> w miesiącu, w którym to, co wróciło, pokrywa zakupy — wtedy saldo przestaje spadać. ${self.length ? `Tak było w: ${self.map(x => MNF[+x.k.slice(5) - 1].toLowerCase()).join(', ')}.` : 'Jeszcze nie było takiego miesiąca.'} Ostatnie 90 dni: wpływy pokrywają <b>${pct(r.spendRate ? r.backRate / r.spendRate * 100 : 0)}</b> wydatków. ${r.netRate < 0 ? `Żeby luka zaczęła maleć, kupuj za mniej niż ${fmt(r.backRate)} miesięcznie albo sprzedawaj więcej.` : r.etaMonths ? `Przy tym tempie luka zamknie się za ok. ${Math.ceil(r.etaMonths)} mies.` : ''}`;
   /* Gdzie stoją pieniądze */
@@ -1950,6 +1961,7 @@ function init() {
   document.querySelectorAll('#cx-tabs .trade-tab, .cx-gear').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
   segBind('stock-kind', v => { stockKind = v; renderStock(); });
   segBind('stock-filter', v => { stockF = v; stockCh = ''; renderStock(); });
+  segBind('rec-tax', v => { settings.recTax = v; savePrefs(); renderRecovery(); });
   segBind('site-filter', v => { SITE_F.f = v; renderSite(); });
   $('site-q').addEventListener('input', () => { SITE_F.q = getv('site-q').trim().toLowerCase(); renderSite(); });
   $('stock-q').addEventListener('input', renderStock);
